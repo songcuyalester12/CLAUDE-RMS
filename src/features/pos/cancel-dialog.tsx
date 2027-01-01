@@ -11,14 +11,22 @@ import type { Serving } from "./group-lines";
 import { requestCancel } from "./pos-service";
 
 /** Dishes already sent to the kitchen need a reason and a manager's approval. */
-export function CancelDialog({ orderId, lines }: { orderId: string; lines: readonly Serving[] }) {
+export function CancelDialog({
+  orderId,
+  lines,
+  paid,
+}: {
+  orderId: string;
+  lines: readonly Serving[];
+  paid: boolean;
+}) {
   return (
     <FormDialog
-      title="Cancel dishes"
+      title={paid ? "Refund dishes" : "Cancel dishes"}
       description="A manager has to approve this."
       trigger={
         <Button variant="ghost" className="h-11 w-full text-destructive hover:text-destructive">
-          Cancel sent dishes
+          {paid ? "Refund dishes" : "Cancel sent dishes"}
         </Button>
       }
     >

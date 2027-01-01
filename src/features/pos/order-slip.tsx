@@ -5,9 +5,15 @@ import { Button } from "@/components/ui/button";
 import { business } from "@/config/business";
 import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
+import { methodName } from "./payments";
 import type { Order } from "./pos-service";
 
-const applied = { promo: "promo price", statutory: "senior/PWD price", none: "" } as const;
+const applied = {
+  promo: "promo price",
+  statutory: "senior/PWD price",
+  manager: "manager discount",
+  none: "",
+} as const;
 
 /** A paper copy of the order. Only the slip itself is printed (see styles.css). */
 export function OrderSlip({ order }: { order: Order }) {
@@ -42,14 +48,18 @@ export function OrderSlip({ order }: { order: Order }) {
             <p>Discount {pesoExact(order.discount)}</p>
           )}
           {order.vat !== null && order.vat > 0 && <p>VAT included {pesoExact(order.vat)}</p>}
+          {order.serviceCharge > 0 && <p>Service charge {pesoExact(order.serviceCharge)}</p>}
           <p>
             <strong>
               Total {pesoExact(order.total ?? lines.reduce((sum, line) => sum + line.price, 0))}
             </strong>
           </p>
-          {order.method && (
-            <p>Paid by {order.method === "cash" ? "cash" : `GCash ${order.paymentReference}`}</p>
-          )}
+          {order.payments.map((payment, index) => (
+            <p key={index}>
+              Paid by {methodName[payment.method]} {pesoExact(payment.amount)}
+              {payment.reference && ` (${payment.reference})`}
+            </p>
+          ))}
           <p>This is not an official receipt.</p>
         </div>,
         document.body,

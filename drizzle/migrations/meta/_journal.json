@@ -120,6 +120,13 @@
       "when": 1798638016583,
       "tag": "0016_kitchen_screen",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798638076583,
+      "tag": "0017_pos_payments",
+      "breakpoints": true
     }
   ]
 }

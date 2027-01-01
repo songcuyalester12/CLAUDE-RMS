@@ -3071,6 +3071,22 @@ export type Database = {
         Args: { _id: string }
         Returns: Json
       }
+      pay_pos_order_parts: {
+        Args: { _cardholders: Json; _expected_total: number; _order_id: string; _parts: Json }
+        Returns: Json
+      }
+      set_pos_discount: {
+        Args: { _order_id: string; _pct: number; _reason: string }
+        Returns: undefined
+      }
+      set_pos_service_charge: {
+        Args: { _branch_id: string; _pct: number }
+        Returns: undefined
+      }
+      split_pos_order: {
+        Args: { _line_ids: string[]; _new_id: string; _order_id: string }
+        Returns: string
+      }
       pay_pos_order: {
         Args: { _cardholders: Json; _expected_total: number; _method: string; _order_id: string; _received: number; _reference: string }
         Returns: Json

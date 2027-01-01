@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { call } from "@/lib/database";
+import { methods, type Method } from "./payments";
 
 const root = ["pos"] as const;
 /** Other devices change orders too, so the screens ask again on their own. */
@@ -41,7 +42,13 @@ const orderSchema = z.object({
   vat: z.number().nullable(),
   discount: z.number().nullable(),
   received: z.number().nullable(),
-  method: z.enum(["cash", "gcash"]).nullable(),
+  method: z.enum([...methods, "mixed"]).nullable(),
+  serviceCharge: z.number(),
+  managerDiscount: z.number(),
+  managerReason: z.string().nullable(),
+  payments: z.array(
+    z.object({ method: z.enum(methods), amount: z.number(), reference: z.string().nullable() }),
+  ),
   paymentReference: z.string().nullable(),
   refund: z.number(),
   paidAt: z.string().nullable(),
@@ -57,7 +64,7 @@ const orderSchema = z.object({
       cancelled: z.boolean(),
       ready: z.boolean(),
       amount: z.number().nullable(),
-      applied: z.enum(["none", "promo", "statutory"]).nullable(),
+      applied: z.enum(["none", "promo", "statutory", "manager"]).nullable(),
     }),
   ),
 });
@@ -83,6 +90,7 @@ const quoteSchema = z.object({
   subtotal: z.number(),
   discount: z.number(),
   vat: z.number(),
+  service: z.number(),
   total: z.number(),
 });
 
@@ -112,7 +120,16 @@ const overviewSchema = z.object({
       at: z.string(),
     }),
   ),
-  paid: z.object({ count: z.number(), cash: z.number(), gcash: z.number(), refunds: z.number() }),
+  serviceChargePct: z.number(),
+  paid: z.object({
+    count: z.number(),
+    cash: z.number(),
+    gcash: z.number(),
+    maya: z.number(),
+    qrph: z.number(),
+    card: z.number(),
+    refunds: z.number(),
+  }),
 });
 export type Overview = z.infer<typeof overviewSchema>;
 
@@ -197,24 +214,38 @@ export const sendOrder = async (id: string) =>
     .object({ sent: z.number(), warnings: z.number() })
     .parse(await call("send_pos_order", { _order_id: id }));
 
+export interface PaymentPart {
+  method: Method;
+  amount: number;
+  /** Cash handed over; only for cash. */
+  received: number | null;
+  /** Reference or approval number; for everything but cash. */
+  reference: string | null;
+}
+
 export const payOrder = async (input: {
   id: string;
-  method: "cash" | "gcash";
-  received: number | null;
-  reference: string | null;
+  parts: PaymentPart[];
   cardholders: Cardholder[];
   expectedTotal: number;
 }) =>
   z.object({ reference: z.string(), total: z.number(), change: z.number() }).parse(
-    await call("pay_pos_order", {
+    await call("pay_pos_order_parts", {
       _order_id: input.id,
-      _method: input.method,
-      _received: input.received,
-      _reference: input.reference,
+      _parts: input.parts,
       _cardholders: cards(input.cardholders),
       _expected_total: input.expectedTotal,
     }),
   );
+
+export const splitOrder = (input: { id: string; newId: string; lineIds: string[] }) =>
+  call("split_pos_order", { _order_id: input.id, _new_id: input.newId, _line_ids: input.lineIds });
+
+export const setDiscount = (input: { id: string; pct: number; reason: string }) =>
+  call("set_pos_discount", { _order_id: input.id, _pct: input.pct, _reason: input.reason });
+
+export const setServiceCharge = (input: { branchId: string; pct: number }) =>
+  call("set_pos_service_charge", { _branch_id: input.branchId, _pct: input.pct });
 
 export const requestCancel = (input: {
   id: string;

@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ReasonDialog } from "@/components/shared/decision-buttons";
 import { FormDialog } from "@/components/shared/form-dialog";
+import { FormError, FormField } from "@/components/shared/form-field";
 import { EmptyNote } from "@/components/shared/page-intro";
 import { Panel } from "@/components/shared/panel";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,53 @@ import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
 import { StaleNote } from "./stale-note";
-import { checkWarning, overviewQuery, reviewCancel, type Overview } from "./pos-service";
+import {
+  checkWarning,
+  overviewQuery,
+  reviewCancel,
+  setServiceCharge,
+  type Overview,
+} from "./pos-service";
+
+function ServiceCharge({ branchId, current }: { branchId: string; current: number }) {
+  const save = useRecordAction(setServiceCharge);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <Panel title="Service charge" description="Added to dine-in bills. 0 means none.">
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setProblem(null);
+          save
+            .mutateAsync({ branchId, pct: Number(typed ?? current) })
+            .then(() => {
+              setTyped(null);
+              toast.success("Service charge saved.");
+            })
+            .catch((error: Error) => setProblem(error.message));
+        }}
+      >
+        <FormField
+          label="Percent"
+          type="number"
+          inputMode="decimal"
+          step={0.5}
+          min={0}
+          max={30}
+          required
+          value={typed ?? String(current)}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <Button type="submit" className="h-11" disabled={save.isPending || typed === null}>
+          Save
+        </Button>
+      </form>
+      <FormError message={problem} />
+    </Panel>
+  );
+}
 
 /** Cancellations to decide, stock warnings to check, and today's takings. */
 export function ManagerPage({ branchId }: { branchId: string }) {
@@ -30,6 +78,9 @@ export function ManagerPage({ branchId }: { branchId: string }) {
             ["Paid orders", String(paid.count)],
             ["Cash", pesoExact(paid.cash)],
             ["GCash", pesoExact(paid.gcash)],
+            ["Maya", pesoExact(paid.maya)],
+            ["QR Ph", pesoExact(paid.qrph)],
+            ["Card", pesoExact(paid.card)],
             ["Returned to customers", pesoExact(paid.refunds)],
           ].map(([label, value]) => (
             <div key={label}>
@@ -40,7 +91,9 @@ export function ManagerPage({ branchId }: { branchId: string }) {
         </dl>
       </Panel>
 
-      <Panel title="Cancellations waiting">
+      <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
+
+      <Panel title="Cancellations and refunds waiting">
         {waiting.length === 0 && <p className="text-muted-foreground">Nothing is waiting.</p>}
         <ul className="divide-y">
           {waiting.map((request) => (

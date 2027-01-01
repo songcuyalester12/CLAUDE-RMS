@@ -102,7 +102,13 @@ export function PosPage() {
 
       {/* Kept while another tab is open, so dishes not yet saved are not lost. */}
       <div hidden={view !== "order"}>
-        <OrderScreen key={orderId} id={orderId} branchId={branchId} onUnsaved={setUnsaved} />
+        <OrderScreen
+          key={orderId}
+          id={orderId}
+          branchId={branchId}
+          onUnsaved={setUnsaved}
+          onOpen={show}
+        />
       </div>
       {view === "list" &&
         (!orders.data?.length ? (

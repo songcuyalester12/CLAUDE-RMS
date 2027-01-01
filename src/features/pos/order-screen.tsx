@@ -10,6 +10,8 @@ import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { pesoExact } from "@/lib/format";
 import { CancelDialog } from "./cancel-dialog";
+import { DiscountDialog } from "./discount-dialog";
+import { SplitDialog } from "./split-dialog";
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
 import { StaleNote } from "./stale-note";
@@ -31,11 +33,14 @@ export function OrderScreen({
   id,
   branchId,
   onUnsaved,
+  onOpen,
 }: {
   id: string;
   branchId: string;
   /** Told whether dishes are on the screen that are not saved yet. */
   onUnsaved: (unsaved: boolean) => void;
+  /** Shows another order. */
+  onOpen: (id: string) => void;
 }) {
   const { can } = useAccess();
   const menu = useQuery(posMenuQuery(branchId));
@@ -255,8 +260,28 @@ export function OrderScreen({
             </div>
           )}
 
+          {isOpen && live.length > 1 && (
+            <SplitDialog
+              lines={live}
+              disabled={busy || Boolean(data?.cancelWaiting)}
+              onSplit={{
+                save: async () => {
+                  await store();
+                  return id;
+                },
+                open: onOpen,
+              }}
+            />
+          )}
+          {data && data.status === "open" && can("pos.manage") && (
+            <DiscountDialog orderId={id} current={data.managerDiscount} />
+          )}
           {data && live.some((line) => line.sent) && !data.cancelWaiting && (
-            <CancelDialog orderId={id} lines={live.filter((line) => line.sent)} />
+            <CancelDialog
+              orderId={id}
+              lines={live.filter((line) => line.sent)}
+              paid={data.status === "paid"}
+            />
           )}
           {data && <OrderSlip order={data} />}
         </div>
