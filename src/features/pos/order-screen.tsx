@@ -142,11 +142,17 @@ export function OrderScreen({
     }
   }
 
-  /** One more of the same, with the same note. */
-  function oneMore(sizeId: string, note: string | null, parentId: string | null) {
+  /** More of the same, with the same note. */
+  function addMore(count: number, sizeId: string, note: string | null, parentId: string | null) {
     const dish = menu.data?.find((item) => item.sizeId === sizeId);
     if (!dish || dish.soldOut) return setProblem("This dish is not on sale now.");
-    setAdded((current) => [...current, { id: crypto.randomUUID(), dish, note, parentId }]);
+    const more = Array.from({ length: count }, () => ({
+      id: crypto.randomUUID(),
+      dish,
+      note,
+      parentId,
+    }));
+    setAdded((current) => [...current, ...more]);
   }
 
   /** Writes a note on unsent servings, whether or not they are saved yet. */
@@ -304,10 +310,21 @@ export function OrderScreen({
                       disabled={busy}
                       aria-label={`Add one ${group.name}`}
                       onClick={() =>
-                        oneMore(group.sizeId, group.note ?? null, group.parentId ?? null)
+                        addMore(1, group.sizeId, group.note ?? null, group.parentId ?? null)
                       }
                     >
                       +1
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-11 bg-card"
+                      disabled={busy}
+                      aria-label={`Add five ${group.name}`}
+                      onClick={() =>
+                        addMore(5, group.sizeId, group.note ?? null, group.parentId ?? null)
+                      }
+                    >
+                      +5
                     </Button>
                   </span>
                 )}
