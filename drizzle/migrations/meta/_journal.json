@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798627225469,
+      "tag": "0000_restaurants_employees_access_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798627577064,
+      "tag": "0001_owner_account_on_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798631166832,
+      "tag": "0002_ingredients_and_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798631963677,
+      "tag": "0003_permanent_stock_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798634318765,
+      "tag": "0004_purchasing_suppliers_receiving_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798635407741,
+      "tag": "0005_continuous_document_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798638006583,
+      "tag": "0006_recipes_menu_portions_food_costing",
+      "breakpoints": true
+    }
+  ]
+}

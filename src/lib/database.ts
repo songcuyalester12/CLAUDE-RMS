@@ -1,0 +1,131 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+type Functions = Database["public"]["Functions"];
+type NullableArgs<Name extends keyof Functions> = {
+  [Key in keyof Functions[Name]["Args"]]: Functions[Name]["Args"][Key] | null;
+};
+
+const messages: Record<string, string> = {
+  insufficient_stock: "There is not enough stock in this location. Stock cannot go below zero.",
+  cost_required: "Set its unit cost first, on the Ingredients page.",
+  opening_exists: "Opening stock is already recorded here. Use Adjust stock instead.",
+  already_posted: "This was already recorded, so nothing was added twice.",
+  already_reviewed: "Someone already decided on this.",
+  already_submitted: "This count was already submitted.",
+  own_request: "You cannot approve your own request. Ask the owner or another manager.",
+  unit_not_allowed: "This unit has no conversion for the ingredient.",
+  quantity_required: "Enter a quantity other than zero.",
+  reason_required: "Write a reason first.",
+  explanation_required: "Explain every difference first.",
+  nothing_counted: "Enter at least one quantity first.",
+  conversion_changed:
+    "The unit conversion changed after this was requested. Reject it and ask for a new one.",
+  ingredient_inactive: "This ingredient is deactivated. Reactivate it first.",
+  ingredient_in_use:
+    "It still has stock, a waiting request or an open count. Bring its stock to zero first.",
+  location_unavailable: "This storage location is no longer available.",
+  location_in_use: "It still has stock, a waiting request or an open count.",
+  base_unit_locked: "The stock unit cannot change once stock has been recorded.",
+  count_open: "A count is already open for this storage location.",
+  count_date: "The count date must be today or yesterday.",
+  cannot_reverse: "This entry cannot be reversed.",
+  reverse_delivery: "This stock came from a delivery. Reverse the delivery in Stock Receiving.",
+  over_limit: "This amount is above your approval limit. The owner has to approve it.",
+  price_required: "Enter its price.",
+  items_required: "Add at least one item.",
+  item_repeated: "This item is listed twice.",
+  date_passed: "Choose today or a later date.",
+  supplier_unavailable: "This supplier is deactivated or belongs to another restaurant.",
+  supplier_in_use: "This supplier still has an open order. Finish or cancel it first.",
+  has_order: "This request already has a purchase order.",
+  request_not_approved: "This request is not approved.",
+  not_requested: "Only items on the approved request can be ordered.",
+  not_ordered: "Only items on the order can be received.",
+  has_deliveries: "A delivery is already recorded for this order.",
+  order_not_open: "This order is not open. Refresh the page to see what changed.",
+  discount_too_high: "The discount must be lower than the price of the items.",
+  document_required: "Enter the invoice or delivery receipt number.",
+  document_date: "The document date cannot be in the future or older than a year.",
+  document_missing: "The photo did not finish uploading. Add it again.",
+  duplicate_document: "This invoice or delivery receipt was already recorded for this supplier.",
+  rejected_too_high: "The rejected quantity is more than what was delivered.",
+  condition_required: "Choose what is wrong with the rejected items.",
+  expired: "It is already expired. Reject it instead of accepting it.",
+  has_payments: "A payment is recorded for this delivery. Cancel or reverse the payment first.",
+  method_unavailable: "This payment method is no longer available.",
+  amount_required: "Enter an amount above zero, with at most two decimals.",
+  bill_unavailable: "This bill is no longer open.",
+  over_balance: "The amount is more than what is still owed on this bill.",
+  payment_not_approved: "This payment is not waiting to be paid.",
+  paid_date: "The payment date cannot be in the future or older than a year.",
+  reference_required: "Enter the payment reference number.",
+  reverse_batch: "This stock belongs to a batch. Reverse the batch in Recipe Management.",
+  category_required: "Choose a category.",
+  category_in_use: "Menu items still use this category. Move or deactivate them first.",
+  service_required: "Choose dine-in, takeout or both.",
+  size_required: "Keep at least one size.",
+  size_in_combo: "A combo still includes a size you removed. Change the combo first.",
+  combo_item: "A combo can hold dishes and add-ons, but not another combo.",
+  price_waiting: "A price change for this item is already waiting for approval.",
+  price_unchanged: "These are already the current prices.",
+  has_recipe: "It already has a recipe. Revise that one instead.",
+  has_batch_recipe: "This item has a batch recipe, so it stays a prepared item.",
+  not_prepared: "Choose an ingredient in the Prepared items category.",
+  recipe_open: "Another version of this recipe is still a draft or waiting for approval.",
+  recipe_loop:
+    "This recipe would need itself to be made. Remove the prepared item that uses this one.",
+  recipe_not_approved: "This recipe has no approved version yet.",
+  name_required: "Enter a name.",
+  loss_invalid: "The preparation loss must be from 0 to below 100%.",
+  servings_required: "Enter how many servings it makes and the size of one serving.",
+  size_servings: "Enter how many servings each size uses.",
+  output_required: "Enter how much finished product one batch makes.",
+  no_recipe: "This item has no approved recipe yet.",
+  ingredient_in_recipe: "A recipe still uses this ingredient. Revise the recipe first.",
+  batches_required: "Enter how many batches were made.",
+  used_required: "Enter how much was used. Enter 0 when it was not used.",
+  not_in_recipe: "The recipe changed while this page was open. Open it again.",
+  portion_required: "Enter the measured portion.",
+  person_required: "Choose who served it.",
+  ledger_is_permanent: "This record is final and cannot be changed.",
+  duplicate_reference: "This reference number was already used for another payment.",
+};
+
+function toError(error: { code?: string; message: string; details?: string | null }): Error {
+  const known = messages[error.message];
+  if (known) return new Error(error.details ? `${error.details}: ${known}` : known);
+  if (error.code === "42501") return new Error("You are not allowed to do this.");
+  if (error.code === "23505") return new Error("This name already exists.");
+  return new Error("The change could not be saved. Please try again.");
+}
+
+/** Runs one database function. The function itself checks the person, the branch and the rules. */
+export async function call<Name extends keyof Functions & string>(
+  name: Name,
+  args: NullableArgs<Name>,
+) {
+  // The generated types leave out that these arguments may be null.
+  const { data, error } = await supabase.rpc(name, args as Functions[Name]["Args"]);
+  if (error) throw toError(error);
+  return data;
+}
+
+/**
+ * Runs one change, then refreshes every screen that shows stock, purchasing, recipe or audit records,
+ * because one delivery or batch changes all of them.
+ */
+export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation<Output, Error, Input>({
+    mutationFn: run,
+    onSettled: () =>
+      Promise.all(
+        ["purchasing", "inventory", "kitchen", "audit-logs"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
