@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { downloadCsv, toCsv } from "@/features/pos/csv";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime, manilaToday, startOfMonth } from "@/lib/dates";
+import { computeDays, defaultSettings } from "@/features/payroll/pay";
 import {
   addEvent,
+  approveDay,
   attendanceQuery,
   fixEvent,
   readPhoto,
@@ -135,7 +137,9 @@ export function ManagePanel({ branchId }: { branchId: string }) {
         )}
       </Panel>
 
-      <Panel title="PINs and start times" description="Leave the PIN empty to keep the old one.">
+      {data && <Approvals branchId={branchId} data={data} from={from} to={to} />}
+
+      <Panel title="PINs and schedules" description="Leave the PIN empty to keep the old one.">
         <ul className="divide-y">
           {data?.staff.map((person) => (
             <StaffRow key={person.employeeId} branchId={branchId} person={person} />
@@ -146,9 +150,101 @@ export function ManagePanel({ branchId }: { branchId: string }) {
   );
 }
 
+type Report = Awaited<ReturnType<NonNullable<ReturnType<typeof attendanceQuery>["queryFn"]>>>;
+
+/** Days where someone left before their end time, or stayed after it. */
+function Approvals({
+  branchId,
+  data,
+  from,
+  to,
+}: {
+  branchId: string;
+  data: Report;
+  from: string;
+  to: string;
+}) {
+  const save = useRecordAction(approveDay);
+  const [problem, setProblem] = useState<string | null>(null);
+  const rows = data.staff.flatMap((person) =>
+    computeDays(
+      { ...person, rate: null },
+      { ...data, holidays: [], settings: defaultSettings },
+      from,
+      to,
+    )
+      .filter((day) => day.earlyMinutes > 0 || day.overtimeMinutes > 0)
+      .map((day) => ({ person, day })),
+  );
+  if (rows.length === 0) return null;
+
+  return (
+    <Panel
+      title="Early out and overtime"
+      description="Not approved: early out is under time, and overtime is not paid."
+    >
+      <FormError message={problem} />
+      <ul className="divide-y">
+        {rows.map(({ person, day }) => {
+          const change = (next: { earlyOut?: boolean; overtime?: boolean }) => {
+            setProblem(null);
+            save
+              .mutateAsync({
+                branchId,
+                employeeId: person.employeeId,
+                day: day.day,
+                earlyOut: day.earlyOutApproved,
+                overtime: day.overtimeApproved,
+                ...next,
+              })
+              .catch((error: Error) => setProblem(error.message));
+          };
+          return (
+            <li
+              key={`${person.employeeId} ${day.day}`}
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
+              <span className="font-medium">
+                {person.name}, {day.day}
+              </span>
+              <span className="flex flex-wrap gap-2">
+                {day.earlyMinutes > 0 && (
+                  <Button
+                    variant={day.earlyOutApproved ? "default" : "outline"}
+                    className="h-11"
+                    aria-pressed={day.earlyOutApproved}
+                    disabled={save.isPending}
+                    onClick={() => change({ earlyOut: !day.earlyOutApproved })}
+                  >
+                    {day.earlyOutApproved ? "✓ Approved" : "Approve"} early out (
+                    {hoursText(day.earlyMinutes)})
+                  </Button>
+                )}
+                {day.overtimeMinutes > 0 && (
+                  <Button
+                    variant={day.overtimeApproved ? "default" : "outline"}
+                    className="h-11"
+                    aria-pressed={day.overtimeApproved}
+                    disabled={save.isPending}
+                    onClick={() => change({ overtime: !day.overtimeApproved })}
+                  >
+                    {day.overtimeApproved ? "✓ Approved" : "Approve"} overtime (
+                    {hoursText(day.overtimeMinutes)})
+                  </Button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
 function StaffRow({ branchId, person }: { branchId: string; person: ClockPerson }) {
   const save = useRecordAction(setStaff);
   const [start, setStart] = useState<string | null>(null);
+  const [end, setEnd] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   return (
@@ -163,11 +259,13 @@ function StaffRow({ branchId, person }: { branchId: string; person: ClockPerson 
               branchId,
               employeeId: person.employeeId,
               start: start ?? person.startTime ?? "",
+              end: end ?? person.endTime ?? "",
               pin,
             })
             .then(() => {
               setPin("");
               setStart(null);
+              setEnd(null);
               toast.success(`Saved for ${person.name}.`);
             })
             .catch((error: Error) => setProblem(error.message));
@@ -182,6 +280,12 @@ function StaffRow({ branchId, person }: { branchId: string; person: ClockPerson 
           type="time"
           value={start ?? person.startTime ?? ""}
           onChange={(event) => setStart(event.target.value)}
+        />
+        <FormField
+          label="End time"
+          type="time"
+          value={end ?? person.endTime ?? ""}
+          onChange={(event) => setEnd(event.target.value)}
         />
         <FormField
           label="New PIN"

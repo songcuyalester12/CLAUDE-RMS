@@ -53,7 +53,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.exec("delete from public.attendance_events; delete from public.attendance_staff;");
-  await call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "1234");
+  await call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "17:00", "1234");
 });
 
 it("records a day with a break, photographing only the time in", async () => {
@@ -89,7 +89,7 @@ it("locks a name after five wrong PINs", async () => {
     await expect(punch("in", "0000")).resolves.toMatchObject({ ok: false, error: "pin_wrong" });
   }
   await expect(punch("in", "1234")).resolves.toMatchObject({ error: "pin_locked" });
-  await call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "5678");
+  await call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "17:00", "5678");
   await expect(punch("in", "5678")).resolves.toMatchObject({ ok: true });
 });
 
@@ -156,13 +156,13 @@ it("lets a manager add a forgotten time out, but not change their own", async ()
 it("keeps PINs, reports and photos from cashiers and the kitchen", async () => {
   await expect(report("cashier")).rejects.toThrow("not_allowed");
   await expect(
-    call("cashier", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "9999"),
+    call("cashier", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "17:00", "9999"),
   ).rejects.toThrow("not_allowed");
   await expect(call("kitchen", "clock_staff", BRUNCH)).rejects.toThrow("not_allowed");
 });
 
 it("accepts only a four-digit PIN", async () => {
   await expect(
-    call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "12"),
+    call("manager", "set_attendance_staff", BRUNCH, people.kitchen, "08:00", "17:00", "12"),
   ).rejects.toThrow("pin_format");
 });

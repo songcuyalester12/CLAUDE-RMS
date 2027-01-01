@@ -81,7 +81,8 @@ export type Action =
   | "pos.manage"
   | "pos.kitchen"
   | "attendance.clock"
-  | "attendance.manage";
+  | "attendance.manage"
+  | "payroll.manage";
 
 /** "Ricardo's Cuisine", or "Ricardo's Cuisine, Main Branch" once a restaurant has several. */
 export function branchLabel(branch: AccessBranch, all: readonly AccessBranch[]): string {

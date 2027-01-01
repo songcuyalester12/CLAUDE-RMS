@@ -53,7 +53,16 @@ const reportSchema = z.object({
       employeeId: z.string(),
       name: z.string(),
       startTime: z.string().nullable(),
+      endTime: z.string().nullable(),
       hasPin: z.boolean(),
+    }),
+  ),
+  approvals: z.array(
+    z.object({
+      employeeId: z.string(),
+      day: z.string(),
+      earlyOut: z.boolean(),
+      overtime: z.boolean(),
     }),
   ),
   events: z.array(
@@ -88,12 +97,14 @@ export const setStaff = (input: {
   branchId: string;
   employeeId: string;
   start: string;
+  end: string;
   pin: string;
 }) =>
   call("set_attendance_staff", {
     _branch_id: input.branchId,
     _employee_id: input.employeeId,
     _start: input.start,
+    _end: input.end,
     _pin: input.pin === "" ? null : input.pin,
   });
 
@@ -119,3 +130,18 @@ export const fixEvent = (input: { id: string; at: string; reason: string }) =>
 
 export const removeEvent = (input: { id: string; reason: string }) =>
   call("attendance_remove", { _id: input.id, _reason: input.reason });
+
+export const approveDay = (input: {
+  branchId: string;
+  employeeId: string;
+  day: string;
+  earlyOut: boolean;
+  overtime: boolean;
+}) =>
+  call("attendance_approve", {
+    _branch_id: input.branchId,
+    _employee_id: input.employeeId,
+    _day: input.day,
+    _early_out: input.earlyOut,
+    _overtime: input.overtime,
+  });

@@ -3136,7 +3136,7 @@ export type Database = {
         Returns: Json
       }
       set_attendance_staff: {
-        Args: { _branch_id: string; _employee_id: string; _pin: string; _start: string }
+        Args: { _branch_id: string; _employee_id: string; _end: string; _pin: string; _start: string }
         Returns: undefined
       }
       clock_punch: {
@@ -3162,6 +3162,34 @@ export type Database = {
       attendance_photo: {
         Args: { _id: string }
         Returns: string
+      }
+      attendance_approve: {
+        Args: { _branch_id: string; _day: string; _early_out: boolean; _employee_id: string; _overtime: boolean }
+        Returns: undefined
+      }
+      payroll_week: {
+        Args: { _branch_id: string; _week_start: string }
+        Returns: Json
+      }
+      set_pay_rate: {
+        Args: { _branch_id: string; _employee_id: string; _rate: number }
+        Returns: undefined
+      }
+      set_pay_settings: {
+        Args: { _branch_id: string; _holiday_overtime: number; _night: number; _overtime: number; _regular: number; _special: number }
+        Returns: undefined
+      }
+      set_pay_holiday: {
+        Args: { _branch_id: string; _day: string; _kind: string }
+        Returns: undefined
+      }
+      pay_week: {
+        Args: { _additions: number; _branch_id: string; _deductions: Json; _details: Json; _employee_id: string; _gross: number; _id: string; _week_start: string }
+        Returns: undefined
+      }
+      void_payslip: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
       }
       pos_setup: {
         Args: { _branch_id: string }

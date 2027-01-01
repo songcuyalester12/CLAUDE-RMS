@@ -155,6 +155,13 @@
       "when": 1798638166583,
       "tag": "0021_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798638176583,
+      "tag": "0022_payroll",
+      "breakpoints": true
     }
   ]
 }

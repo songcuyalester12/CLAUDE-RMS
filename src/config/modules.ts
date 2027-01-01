@@ -17,6 +17,7 @@ import {
   Store,
   Trash2,
   Truck,
+  Wallet,
   Users,
   UtensilsCrossed,
   type LucideIcon,
@@ -211,6 +212,15 @@ export const modules = [
       "Side-by-side branch comparison",
       "Print or download any report",
     ],
+  },
+  {
+    id: "payroll",
+    to: "/payroll",
+    title: "Weekly Salary",
+    group: "Finance",
+    icon: Wallet,
+    summary: "Pay for each week from the time clock, with deductions and payslips.",
+    planned: [],
   },
   {
     id: "time-clock",

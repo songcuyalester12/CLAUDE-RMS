@@ -15,6 +15,7 @@ export interface ClockPerson {
   employeeId: string;
   name: string;
   startTime: string | null;
+  endTime?: string | null;
   hasPin: boolean;
 }
 

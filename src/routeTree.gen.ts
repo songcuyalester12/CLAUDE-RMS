@@ -22,6 +22,7 @@ import { Route as AuthenticatedFoodCostingRouteImport } from './routes/_authenti
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedKitchenScreenRouteImport } from './routes/_authenticated/kitchen-screen'
 import { Route as AuthenticatedMenuManagementRouteImport } from './routes/_authenticated/menu-management'
+import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
 import { Route as AuthenticatedPointOfSaleRouteImport } from './routes/_authenticated/point-of-sale'
 import { Route as AuthenticatedPurchasingRouteImport } from './routes/_authenticated/purchasing'
 import { Route as AuthenticatedRecipeManagementRouteImport } from './routes/_authenticated/recipe-management'
@@ -144,6 +145,11 @@ const AuthenticatedMenuManagementRoute =
     path: '/menu-management',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPayrollRoute = AuthenticatedPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPointOfSaleRoute =
   AuthenticatedPointOfSaleRouteImport.update({
     id: '/point-of-sale',
@@ -457,6 +463,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof AuthenticatedInventoryRouteWithChildren
   '/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
   '/menu-management': typeof AuthenticatedMenuManagementRouteWithChildren
+  '/payroll': typeof AuthenticatedPayrollRoute
   '/point-of-sale': typeof AuthenticatedPointOfSaleRoute
   '/purchasing': typeof AuthenticatedPurchasingRouteWithChildren
   '/recipe-management': typeof AuthenticatedRecipeManagementRouteWithChildren
@@ -518,6 +525,7 @@ export interface FileRoutesByTo {
   '/employee-meals': typeof AuthenticatedEmployeeMealsRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
+  '/payroll': typeof AuthenticatedPayrollRoute
   '/point-of-sale': typeof AuthenticatedPointOfSaleRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -581,6 +589,7 @@ export interface FileRoutesById {
   '/_authenticated/inventory': typeof AuthenticatedInventoryRouteWithChildren
   '/_authenticated/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
   '/_authenticated/menu-management': typeof AuthenticatedMenuManagementRouteWithChildren
+  '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
   '/_authenticated/point-of-sale': typeof AuthenticatedPointOfSaleRoute
   '/_authenticated/purchasing': typeof AuthenticatedPurchasingRouteWithChildren
   '/_authenticated/recipe-management': typeof AuthenticatedRecipeManagementRouteWithChildren
@@ -649,6 +658,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/kitchen-screen'
     | '/menu-management'
+    | '/payroll'
     | '/point-of-sale'
     | '/purchasing'
     | '/recipe-management'
@@ -710,6 +720,7 @@ export interface FileRouteTypes {
     | '/employee-meals'
     | '/expenses'
     | '/kitchen-screen'
+    | '/payroll'
     | '/point-of-sale'
     | '/reports'
     | '/settings'
@@ -772,6 +783,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventory'
     | '/_authenticated/kitchen-screen'
     | '/_authenticated/menu-management'
+    | '/_authenticated/payroll'
     | '/_authenticated/point-of-sale'
     | '/_authenticated/purchasing'
     | '/_authenticated/recipe-management'
@@ -924,6 +936,13 @@ declare module '@tanstack/react-router' {
       path: '/menu-management'
       fullPath: '/menu-management'
       preLoaderRoute: typeof AuthenticatedMenuManagementRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payroll': {
+      id: '/_authenticated/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof AuthenticatedPayrollRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/point-of-sale': {
@@ -1489,6 +1508,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRouteWithChildren
   AuthenticatedKitchenScreenRoute: typeof AuthenticatedKitchenScreenRoute
   AuthenticatedMenuManagementRoute: typeof AuthenticatedMenuManagementRouteWithChildren
+  AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
   AuthenticatedPointOfSaleRoute: typeof AuthenticatedPointOfSaleRoute
   AuthenticatedPurchasingRoute: typeof AuthenticatedPurchasingRouteWithChildren
   AuthenticatedRecipeManagementRoute: typeof AuthenticatedRecipeManagementRouteWithChildren
@@ -1513,6 +1533,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKitchenScreenRoute: AuthenticatedKitchenScreenRoute,
   AuthenticatedMenuManagementRoute:
     AuthenticatedMenuManagementRouteWithChildren,
+  AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
   AuthenticatedPointOfSaleRoute: AuthenticatedPointOfSaleRoute,
   AuthenticatedPurchasingRoute: AuthenticatedPurchasingRouteWithChildren,
   AuthenticatedRecipeManagementRoute:

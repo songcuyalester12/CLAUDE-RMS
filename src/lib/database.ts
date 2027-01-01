@@ -17,6 +17,11 @@ const messages: Record<string, string> = {
   photo_required: "A photo is needed to time in. Check that the camera is allowed.",
   own_record: "Only the owner can change your own hours.",
   time_invalid: "Choose a time that is not in the future.",
+  week_paid: "This week is already marked paid. The owner can undo it on the Weekly Salary page.",
+  week_not_over: "You can mark a week paid only on its Sunday or later.",
+  week_start: "A pay week starts on a Monday.",
+  net_negative: "The deductions are more than the pay.",
+  amount_invalid: "Check the amounts. They cannot be negative or too large.",
   insufficient_stock: "There is not enough stock in this location. Stock cannot go below zero.",
   cost_required: "Set its unit cost first, on the Ingredients page.",
   opening_exists: "Opening stock is already recorded here. Use Adjust stock instead.",
@@ -168,8 +173,8 @@ export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Ou
     mutationFn: run,
     onSettled: () =>
       Promise.all(
-        ["purchasing", "inventory", "kitchen", "audit-logs", "pos", "attendance"].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
+        ["purchasing", "inventory", "kitchen", "audit-logs", "pos", "attendance", "payroll"].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),
   });
