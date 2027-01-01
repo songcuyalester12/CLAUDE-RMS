@@ -17,7 +17,9 @@ import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dia
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
 import { StaleNote } from "./stale-note";
-import { OrderSlip } from "./order-slip";
+import { PrintButtons } from "./print-buttons";
+import { print, usePrinter } from "@/features/printing/printer";
+import { kitchenSlip } from "@/features/printing/slips";
 import { PaymentDialog } from "./payment-dialog";
 import {
   dishName,
@@ -62,6 +64,7 @@ export function OrderScreen({
   startTable?: string | undefined;
 }) {
   const { can } = useAccess();
+  const printer = usePrinter();
   const menu = useQuery(posMenuQuery(branchId));
   const floor = useQuery(floorQuery(branchId));
   const list = useQuery(ordersQuery(branchId));
@@ -392,8 +395,27 @@ export function OrderScreen({
                 disabled={busy || unsent.length === 0}
                 onClick={() =>
                   void run(async () => {
+                    // Noted before saving, which moves them off the screen's own list.
+                    const going = unsent.map((line) => ({
+                      name: line.name,
+                      note: line.note ?? null,
+                      forDish: lines.find((other) => other.id === line.parentId)?.name ?? null,
+                      parts: [],
+                    }));
+                    const place = orderPlace({
+                      orderType,
+                      tableNo,
+                      customerName: details.name || null,
+                    });
                     await store();
                     const result = await send.mutateAsync(id);
+                    if (printer.connected && printer.settings.kitchenOnSend) {
+                      const reference = data?.reference ?? "New order";
+                      // The order is sent even when the paper fails.
+                      void print(kitchenSlip(place, reference, going, new Date())).catch(
+                        (error: Error) => toast.error(error.message),
+                      );
+                    }
                     toast.success(
                       result.warnings > 0
                         ? "Sent to the kitchen. Stock was short or unknown, so the manager is told."
@@ -478,7 +500,14 @@ export function OrderScreen({
               paid={data.status === "paid"}
             />
           )}
-          {data && <OrderSlip order={data} />}
+          {data && (
+            <PrintButtons
+              order={data}
+              unsaved={added.length > 0}
+              save={() => store()}
+              canPrice={can("pos.pay")}
+            />
+          )}
         </div>
       </Panel>
 

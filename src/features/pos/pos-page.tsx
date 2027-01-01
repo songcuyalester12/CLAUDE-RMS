@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
 import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
+import { PrinterButton } from "@/features/printing/printer-button";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
@@ -87,6 +88,7 @@ export function PosPage() {
   return (
     <div className="space-y-4">
       <PageIntro title="Point of Sale">
+        <PrinterButton counter />
         <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
           New order
         </Button>

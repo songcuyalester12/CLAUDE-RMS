@@ -199,6 +199,10 @@ export const quoteQuery = (
       ),
   });
 
+/** The price of an unpaid order as it stands, without senior or PWD cards. */
+export const quoteOrder = async (id: string) =>
+  quoteSchema.parse(await call("quote_pos_order", { _order_id: id, _cardholders: [] }));
+
 export const overviewQuery = (branchId: string) =>
   queryOptions({
     queryKey: [...root, "overview", branchId],

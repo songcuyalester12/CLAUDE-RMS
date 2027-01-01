@@ -7,6 +7,8 @@ import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
+import { PrinterButton } from "@/features/printing/printer-button";
+import { useKitchenPrinting } from "@/features/printing/use-kitchen-printing";
 import { StaleNote } from "@/features/pos/stale-note";
 import { useRecordAction } from "@/lib/database";
 import { cn } from "@/lib/utils";
@@ -46,6 +48,14 @@ export function KitchenPage() {
     return () => clearInterval(timer);
   }, []);
 
+  useKitchenPrinting({
+    branchId,
+    all: board.data?.tickets,
+    shown: ticketsFor(board.data?.tickets ?? [], station),
+    checkedAt: board.dataUpdatedAt,
+    place,
+  });
+
   if (!branchId) return <EmptyNote>You are not assigned to an active branch.</EmptyNote>;
 
   const set = (lineIds: string[], ready: boolean) =>
@@ -63,6 +73,7 @@ export function KitchenPage() {
             Turn on sound
           </Button>
         )}
+        <PrinterButton />
         {can("pos.manage") && <StationDialog branchId={branchId} />}
       </PageIntro>
       {branches.length > 1 && (
