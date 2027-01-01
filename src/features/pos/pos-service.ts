@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { call } from "@/lib/database";
 import { methods, type Method } from "./payments";
+import { reportSchema, shiftSchema } from "./report";
 
 const root = ["pos"] as const;
 /** Other devices change orders too, so the screens ask again on their own. */
@@ -353,3 +354,48 @@ export function orderPlace(order: {
   if (order.orderType === "takeout") return "Takeout";
   return order.customerName ? `Delivery: ${order.customerName}` : "Delivery";
 }
+
+export const shiftQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "shift", branchId],
+    queryFn: async () =>
+      shiftSchema.nullable().parse(await call("get_pos_shift", { _branch_id: branchId })),
+    refetchInterval: live,
+  });
+
+export const reportQuery = (branchId: string, date: string) =>
+  queryOptions({
+    queryKey: [...root, "report", branchId, date],
+    queryFn: async () =>
+      reportSchema.parse(await call("pos_daily_report", { _branch_id: branchId, _date: date })),
+    refetchInterval: live,
+  });
+
+export const openShift = (input: { id: string; branchId: string; opening: number }) =>
+  call("open_pos_shift", { _id: input.id, _branch_id: input.branchId, _opening: input.opening });
+
+export const addCashOut = (input: {
+  id: string;
+  shiftId: string;
+  amount: number;
+  reason: string;
+}) =>
+  call("add_pos_cash_out", {
+    _id: input.id,
+    _shift_id: input.shiftId,
+    _amount: input.amount,
+    _reason: input.reason,
+  });
+
+export const closeShift = (input: {
+  id: string;
+  counted: number;
+  seenExpected: number;
+  note: string;
+}) =>
+  call("close_pos_shift", {
+    _id: input.id,
+    _counted: input.counted,
+    _seen_expected: input.seenExpected,
+    _note: input.note,
+  });

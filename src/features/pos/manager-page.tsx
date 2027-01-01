@@ -12,6 +12,7 @@ import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
+import { DailyReportPanel } from "./daily-report";
 import { StaleNote } from "./stale-note";
 import { FloorSettings } from "./floor";
 import {
@@ -62,35 +63,18 @@ function ServiceCharge({ branchId, current }: { branchId: string; current: numbe
   );
 }
 
-/** Cancellations to decide, stock warnings to check, and today's takings. */
+/** The day's report, cancellations to decide and stock warnings to check. */
 export function ManagerPage({ branchId }: { branchId: string }) {
   const overview = useQuery(overviewQuery(branchId));
   const check = useRecordAction(checkWarning);
 
   if (!overview.data) return <EmptyNote>{overview.error?.message ?? "Loading…"}</EmptyNote>;
-  const { waiting, warnings, paid } = overview.data;
+  const { waiting, warnings } = overview.data;
 
   return (
     <div className="space-y-4">
       {overview.error && <StaleNote />}
-      <Panel title="Today">
-        <dl className="grid grid-cols-2 gap-3 tabular-nums md:grid-cols-4">
-          {[
-            ["Paid orders", String(paid.count)],
-            ["Cash", pesoExact(paid.cash)],
-            ["GCash", pesoExact(paid.gcash)],
-            ["Maya", pesoExact(paid.maya)],
-            ["QR Ph", pesoExact(paid.qrph)],
-            ["Card", pesoExact(paid.card)],
-            ["Returned to customers", pesoExact(paid.refunds)],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-lg font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
+      <DailyReportPanel branchId={branchId} />
 
       <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
       <FloorSettings branchId={branchId} />

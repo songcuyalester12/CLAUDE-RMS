@@ -3107,6 +3107,26 @@ export type Database = {
         Args: { _branch_id: string; _size_id: string; _sold_out: boolean }
         Returns: boolean
       }
+      get_pos_shift: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      open_pos_shift: {
+        Args: { _branch_id: string; _id: string; _opening: number }
+        Returns: undefined
+      }
+      add_pos_cash_out: {
+        Args: { _amount: number; _id: string; _reason: string; _shift_id: string }
+        Returns: undefined
+      }
+      close_pos_shift: {
+        Args: { _counted: number; _id: string; _note: string; _seen_expected: number }
+        Returns: undefined
+      }
+      pos_daily_report: {
+        Args: { _branch_id: string; _date: string }
+        Returns: Json
+      }
       pos_setup: {
         Args: { _branch_id: string }
         Returns: Json

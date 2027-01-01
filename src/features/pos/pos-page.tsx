@@ -12,9 +12,17 @@ import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
 import { RequestList, TableMap } from "./floor";
-import { orderPlace, ordersQuery, overviewQuery, requestsQuery, setupQuery } from "./pos-service";
+import {
+  orderPlace,
+  ordersQuery,
+  overviewQuery,
+  requestsQuery,
+  setupQuery,
+  shiftQuery,
+} from "./pos-service";
+import { ShiftPage } from "./shift-page";
 
-type View = "order" | "list" | "tables" | "requests" | "manager";
+type View = "order" | "list" | "tables" | "requests" | "shift" | "manager";
 
 export function PosPage() {
   const { access, can } = useAccess();
@@ -29,6 +37,7 @@ export function PosPage() {
     enabled: branchId !== "" && can("pos.manage"),
   });
 
+  const shift = useQuery({ ...shiftQuery(branchId), enabled: branchId !== "" && can("pos.pay") });
   const setup = useQuery({ ...setupQuery(branchId), enabled: branchId !== "" });
   const requests = useQuery({ ...requestsQuery(branchId), enabled: branchId !== "" });
   const [startTable, setStartTable] = useState<string | undefined>(undefined);
@@ -46,6 +55,9 @@ export function PosPage() {
     ...(setup.data?.tableCount ? [{ id: "tables" as const, label: "Tables" }] : []),
     ...(requests.data?.length
       ? [{ id: "requests" as const, label: `Customer orders (${requests.data.length})` }]
+      : []),
+    ...(can("pos.pay")
+      ? [{ id: "shift" as const, label: shift.data === null ? "Shift (not open)" : "Shift" }]
       : []),
     ...(can("pos.manage")
       ? [
@@ -160,6 +172,7 @@ export function PosPage() {
         />
       )}
       {view === "requests" && <RequestList requests={requests.data ?? []} onAccepted={show} />}
+      {view === "shift" && can("pos.pay") && <ShiftPage key={branchId} branchId={branchId} />}
       {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
       <ConfirmDiscard
         unsaved={unsaved}

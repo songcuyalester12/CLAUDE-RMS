@@ -175,7 +175,12 @@ it("reports the day to a manager only", async () => {
   await close(id, 620, 630, "Short ten");
   const { rows } = await db.query<{ day: string }>("select public.manila_today()::text as day");
   const day = rows[0];
-  const report = await call<Record<string, unknown>>("manager", "pos_daily_report", BRUNCH, day!.day);
+  const report = await call<Record<string, unknown>>(
+    "manager",
+    "pos_daily_report",
+    BRUNCH,
+    day!.day,
+  );
   expect(report).toMatchObject({
     orders: 1,
     sales: 200,
@@ -187,7 +192,9 @@ it("reports the day to a manager only", async () => {
     cashOuts: [{ amount: 20, reason: "Ice" }],
     shifts: [{ openingCash: 500, expected: 630, counted: 620, difference: -10, note: "Short ten" }],
   });
-  await expect(call("cashier", "pos_daily_report", BRUNCH, day!.day)).rejects.toThrow("not_allowed");
+  await expect(call("cashier", "pos_daily_report", BRUNCH, day!.day)).rejects.toThrow(
+    "not_allowed",
+  );
 });
 
 it("keeps the kitchen away from the drawer", async () => {
