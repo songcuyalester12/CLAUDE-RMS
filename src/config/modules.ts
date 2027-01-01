@@ -206,12 +206,7 @@ export const modules = [
     group: "Finance",
     icon: ChartColumn,
     summary: "Review sales, costs and leakages, and compare branches.",
-    planned: [
-      "Sales, expense and profit reports",
-      "Inventory shortage and wastage reports",
-      "Side-by-side branch comparison",
-      "Print or download any report",
-    ],
+    planned: [],
   },
   {
     id: "payroll",
