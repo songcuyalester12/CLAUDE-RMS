@@ -11,7 +11,8 @@ import { useAccess } from "@/features/access/access-context";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
-import { RequestList, TableMap } from "./floor";
+import { RequestList } from "./floor";
+import { TableMap } from "./table-map";
 import {
   orderPlace,
   ordersQuery,
@@ -165,7 +166,8 @@ export function PosPage() {
         ))}
       {view === "tables" && (
         <TableMap
-          count={setup.data?.tableCount ?? 0}
+          key={branchId}
+          branchId={branchId}
           orders={open}
           onOpen={show}
           onNew={(table) => show(crypto.randomUUID(), table)}

@@ -3191,13 +3191,41 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
-      pos_setup: {
+      pos_floor: {
         Args: { _branch_id: string }
         Returns: Json
       }
-      set_pos_table_count: {
-        Args: { _branch_id: string; _count: number }
+      add_pos_table: {
+        Args: { _branch_id: string; _id: string; _name: string }
         Returns: undefined
+      }
+      rename_pos_table: {
+        Args: { _id: string; _name: string }
+        Returns: undefined
+      }
+      remove_pos_table: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      book_pos_table: {
+        Args: { _at: string; _guests: number; _id: string; _name: string; _note: string; _phone: string; _table_id: string }
+        Returns: undefined
+      }
+      cancel_pos_booking: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      seat_pos_booking: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      pos_customer_left: {
+        Args: { _branch_id: string; _table: string }
+        Returns: undefined
+      }
+      pos_setup: {
+        Args: { _branch_id: string }
+        Returns: Json
       }
       set_pos_delivery: {
         Args: { _address: string; _name: string; _order_id: string; _phone: string; _rider: string }

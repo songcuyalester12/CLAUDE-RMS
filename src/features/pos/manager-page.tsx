@@ -16,6 +16,7 @@ import { DailyReportPanel } from "./daily-report";
 import { SalesDownload } from "./sales-download";
 import { StaleNote } from "./stale-note";
 import { FloorSettings } from "./floor";
+import { tableLabel } from "./table-label";
 import {
   checkWarning,
   overviewQuery,
@@ -154,7 +155,7 @@ function Request({ request }: { request: Overview["waiting"][number] }) {
         <p className="text-sm">{request.reason}</p>
         <p className="text-sm text-muted-foreground">
           {request.reference}
-          {request.tableNo && `, table ${request.tableNo}`}
+          {request.tableNo && `, ${tableLabel(request.tableNo)}`}
           {request.paid && ", already paid"}. {request.requestedBy},{" "}
           {formatDateTime(request.requestedAt)}
         </p>

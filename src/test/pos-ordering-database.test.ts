@@ -153,17 +153,6 @@ describe("sold out", () => {
   });
 });
 
-describe("table map", () => {
-  it("keeps the number of tables a manager sets", async () => {
-    await expect(call("cashier", "set_pos_table_count", BRUNCH, 12)).rejects.toThrow("not_allowed");
-    await call("manager", "set_pos_table_count", BRUNCH, 12);
-    expect(await call("cashier", "pos_setup", BRUNCH)).toMatchObject({
-      tableCount: 12,
-      qrToken: null,
-    });
-  });
-});
-
 describe("delivery", () => {
   it("needs the customer's name, phone and address before the kitchen gets it", async () => {
     const id = await order([line()], "delivery", "");

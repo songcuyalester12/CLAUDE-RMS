@@ -2,6 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { tableLabel } from "./table-label";
 import { call } from "@/lib/database";
 import { methods, type Method } from "./payments";
 import { reportSchema, shiftSchema } from "./report";
@@ -327,8 +328,62 @@ export const setSoldOut = (input: { branchId: string; sizeId: string; soldOut: b
     _sold_out: input.soldOut,
   });
 
-export const setTableCount = (input: { branchId: string; count: number }) =>
-  call("set_pos_table_count", { _branch_id: input.branchId, _count: input.count });
+const booking = z.object({
+  id: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  guests: z.number(),
+  at: z.string(),
+  note: z.string().nullable(),
+});
+const floorSchema = z.object({
+  tables: z.array(
+    z.object({
+      // Null for a table typed by hand on an order, which is not in the list.
+      id: z.string().nullable(),
+      name: z.string(),
+      seated: z.boolean(),
+      booking: booking.extend({ held: z.boolean() }).nullable(),
+    }),
+  ),
+  upcoming: z.array(booking.extend({ tableName: z.string() })),
+});
+export type Floor = z.infer<typeof floorSchema>;
+
+export const floorQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "floor", branchId],
+    queryFn: async () => floorSchema.parse(await call("pos_floor", { _branch_id: branchId })),
+    refetchInterval: live,
+  });
+
+export const addTable = (input: { branchId: string; id: string; name: string }) =>
+  call("add_pos_table", { _branch_id: input.branchId, _id: input.id, _name: input.name });
+export const renameTable = (input: { id: string; name: string }) =>
+  call("rename_pos_table", { _id: input.id, _name: input.name });
+export const removeTable = (id: string) => call("remove_pos_table", { _id: id });
+export const bookTable = (input: {
+  id: string;
+  tableId: string;
+  name: string;
+  phone: string;
+  guests: number;
+  at: string;
+  note: string;
+}) =>
+  call("book_pos_table", {
+    _id: input.id,
+    _table_id: input.tableId,
+    _name: input.name,
+    _phone: input.phone,
+    _guests: input.guests,
+    _at: input.at,
+    _note: input.note,
+  });
+export const cancelBooking = (id: string) => call("cancel_pos_booking", { _id: id });
+export const seatBooking = (id: string) => call("seat_pos_booking", { _id: id });
+export const customerLeft = (input: { branchId: string; table: string }) =>
+  call("pos_customer_left", { _branch_id: input.branchId, _table: input.table });
 
 export const setQr = (input: { branchId: string; on: boolean }) =>
   call("set_pos_qr", { _branch_id: input.branchId, _on: input.on });
@@ -354,7 +409,7 @@ export function orderPlace(order: {
   tableNo: string | null;
   customerName?: string | null;
 }): string {
-  if (order.orderType === "dine_in") return `Table ${order.tableNo}`;
+  if (order.orderType === "dine_in") return tableLabel(order.tableNo);
   if (order.orderType === "takeout") return "Takeout";
   return order.customerName ? `Delivery: ${order.customerName}` : "Delivery";
 }

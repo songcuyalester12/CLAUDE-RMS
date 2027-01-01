@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { EmptyNote } from "@/components/shared/page-intro";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { Panel } from "@/components/shared/panel";
+import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
@@ -22,6 +23,7 @@ import {
   dishName,
   orderQuery,
   ordersQuery,
+  floorQuery,
   posMenuQuery,
   orderPlace,
   saveOrder,
@@ -32,6 +34,7 @@ import {
   type OrderType,
   type SellableSize,
 } from "./pos-service";
+import { tableLabel } from "./table-label";
 import { servingsLeft } from "./stock-left";
 
 interface Added {
@@ -60,6 +63,7 @@ export function OrderScreen({
 }) {
   const { can } = useAccess();
   const menu = useQuery(posMenuQuery(branchId));
+  const floor = useQuery(floorQuery(branchId));
   const list = useQuery(ordersQuery(branchId));
   // A new order is not in the database until it is first saved.
   const [saved, setSaved] = useState(false);
@@ -238,15 +242,36 @@ export function OrderScreen({
               </Button>
             ))}
           </div>
-          {orderType === "dine_in" && (
-            <FormField
-              label="Table number"
-              value={tableNo}
-              maxLength={20}
-              disabled={!isOpen}
-              onChange={(event) => setTable(event.target.value)}
-            />
-          )}
+          {orderType === "dine_in" &&
+            (floor.data?.tables.length ? (
+              <SelectField
+                label="Table"
+                value={tableNo}
+                disabled={!isOpen}
+                options={[
+                  ...floor.data.tables.map((entry) => ({
+                    value: entry.name,
+                    label:
+                      !entry.seated && entry.booking?.held
+                        ? `${tableLabel(entry.name)} (reserved)`
+                        : tableLabel(entry.name),
+                  })),
+                  // A table typed before the list was made stays as it is.
+                  ...(tableNo && !floor.data.tables.some((entry) => entry.name === tableNo)
+                    ? [{ value: tableNo, label: tableLabel(tableNo) }]
+                    : []),
+                ]}
+                onChange={setTable}
+              />
+            ) : (
+              <FormField
+                label="Table"
+                value={tableNo}
+                maxLength={20}
+                disabled={!isOpen}
+                onChange={(event) => setTable(event.target.value)}
+              />
+            ))}
 
           {orderType === "delivery" && (
             <DeliveryFields value={details} disabled={!isOpen} onChange={setDeliveryFields} />

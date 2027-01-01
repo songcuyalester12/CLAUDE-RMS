@@ -169,6 +169,13 @@
       "when": 1798638176584,
       "tag": "0023_pos_stock_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798638176585,
+      "tag": "0024_pos_tables",
+      "breakpoints": true
     }
   ]
 }

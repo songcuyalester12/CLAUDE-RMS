@@ -122,6 +122,16 @@ const messages: Record<string, string> = {
   split_all: "Leave at least one dish on the first bill.",
   merge_type: "Only orders of the same kind can be merged.",
   sold_out: "A dish on this order is sold out.",
+  table_reserved:
+    "That table is reserved. Choose another, or press Guest arrived on the Tables screen.",
+  table_booked: "That table already has a booking within two hours of this time.",
+  booking_past: "Choose a date and time that is still to come.",
+  guest_count: "Enter the number of guests.",
+  table_busy: "Someone is still at that table. Press Customer left first.",
+  table_unpaid: "That table has not paid yet.",
+  table_in_use: "That table is in use or has a booking, so it cannot be removed.",
+  table_name: "Type a table name, up to 20 letters.",
+  table_name_taken: "Another table already has that name.",
   not_enough_stock:
     "Not enough stock left for this order. Check the numbers on the menu and take some off.",
   table_range: "Enter 0 to 100 tables.",

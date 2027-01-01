@@ -14,6 +14,7 @@ import { boardQuery, setReady } from "./kitchen-service";
 import { StationDialog } from "./station-dialog";
 import { minutesSince, ticketsFor, type Station, type Ticket } from "./tickets";
 import { useChime } from "./use-chime";
+import { tableLabel } from "@/features/pos/table-label";
 
 /** After this many minutes a waiting order is marked late. */
 const LATE_MINUTES = 15;
@@ -28,7 +29,7 @@ const place = (order: { tableNo: string | null; orderType?: string }) =>
   order.orderType === "delivery"
     ? "Delivery"
     : order.tableNo
-      ? `Table ${order.tableNo}`
+      ? tableLabel(order.tableNo)
       : "Takeout";
 
 export function KitchenPage() {
