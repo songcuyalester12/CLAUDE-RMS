@@ -235,8 +235,11 @@ beforeEach(async () => {
     delete from public.menu_item_sizes; delete from public.menu_items;
     delete from public.stock_requests; delete from public.stock_movements;
     delete from public.ingredient_branches; delete from public.ingredients;
+    delete from public.pos_cash_outs; delete from public.pos_shifts;
     set session_replication_role = origin;
   `);
+  // Payments are only taken while a shift is open.
+  await runAs(db, "cashier", "select public.open_pos_shift($1, $2, 0)", [randomUUID(), BRUNCH]);
   await registration("non-vat");
 });
 

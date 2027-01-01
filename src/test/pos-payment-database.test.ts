@@ -54,8 +54,11 @@ beforeEach(async () => {
     set session_replication_role = replica;
     delete from public.pos_payments; delete from public.pos_cancellations; delete from public.pos_warnings;
     delete from public.pos_order_lines; delete from public.pos_orders; delete from public.pos_settings;
+    delete from public.pos_cash_outs; delete from public.pos_shifts;
     set session_replication_role = origin;
   `);
+  // Payments are only taken while a shift is open.
+  await runAs(db, "cashier", "select public.open_pos_shift($1, $2, 0)", [randomUUID(), BRUNCH]);
 });
 
 async function order(servings: number, type = "dine_in") {
