@@ -16,8 +16,12 @@ import { IngredientPicker } from "@/features/inventory/ingredient-picker";
 import { useBranches } from "@/features/inventory/use-branches";
 import { useRecordAction } from "@/lib/database";
 import { uploadMenuPhoto } from "@/lib/documents";
+import { BundleChoices, type ChoiceDraft } from "./bundle-choices";
+import { normalTotal } from "./bundle-price";
+import { BundlePriceFields } from "./bundle-price-fields";
 import { CategoryForm } from "./category-form";
 import {
+  bundleChoicesQuery,
   menuQuery,
   photosQuery,
   requestPrices,
@@ -37,7 +41,7 @@ interface SizeDraft {
 const kindHints: Record<MenuKind, string> = {
   dish: "Anything sold on its own.",
   add_on: "Sold only with a dish, such as extra rice or egg.",
-  combo: "Several menu items sold together for one price.",
+  combo: "Several menu items sold together for one price. No senior or PWD discount.",
 };
 
 /** Saves the item, its new photo and, for a new item, its first prices. */
@@ -105,6 +109,21 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
       item?.combo.map((part) => ({ sizeId: part.sizeId, quantity: String(part.quantity) })) ?? [],
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const stored = useQuery({
+    ...bundleChoicesQuery(item?.id ?? ""),
+    enabled: item?.kind === "combo",
+  });
+  // Null until changed, so that what is saved stays when it has not been touched.
+  const [edited, setEdited] = useState<ChoiceDraft[] | null>(null);
+  const choices: ChoiceDraft[] =
+    edited ??
+    (stored.data ?? []).map((choice) => ({
+      key: choice.id,
+      label: choice.label,
+      picks: String(choice.picks),
+      perPick: String(choice.perPick),
+      sizeIds: choice.sizeIds,
+    }));
 
   useEffect(() => {
     if (!photo) return setPreview(null);
@@ -142,9 +161,17 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
     if (!restaurantId) return setProblem("Choose a restaurant.");
     if (!categoryId) return setProblem("Choose a category.");
     if (!dineIn && !takeout) return setProblem("Choose dine-in, takeout or both.");
-    if (kind === "combo" && combo.length === 0) return setProblem("Add what the combo includes.");
-    if (combo.some((part) => !(Number(part.quantity) > 0))) {
-      return setProblem("Enter how many of each item the combo includes.");
+    if (kind === "combo" && item?.kind === "combo" && !stored.data) {
+      return setProblem("The bundle's choices are still loading. Try again.");
+    }
+    if (kind === "combo" && combo.length === 0 && choices.length === 0) {
+      return setProblem("Add what the bundle includes.");
+    }
+    if (kind === "combo" && combo.some((part) => !(Number(part.quantity) > 0))) {
+      return setProblem("Enter how many of each item the bundle includes.");
+    }
+    if (kind === "combo" && choices.some((choice) => choice.sizeIds.length === 0)) {
+      return setProblem("Add at least one flavor to each choice.");
     }
     const priced = item
       ? []
@@ -176,6 +203,15 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
             status: statuses[branch.id] ?? "active",
           })),
           addOnIds: kind === "dish" ? addOnIds : [],
+          choices:
+            kind === "combo"
+              ? edited?.map((choice) => ({
+                  label: choice.label,
+                  picks: Number(choice.picks),
+                  perPick: Number(choice.perPick),
+                  sizeIds: choice.sizeIds,
+                }))
+              : undefined,
           combo:
             kind === "combo"
               ? combo.map((part) => ({ sizeId: part.sizeId, quantity: Number(part.quantity) }))
@@ -233,13 +269,15 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
                   }}
                 />
               )}
-              {!item && (
+              {(!item || item.kind === "dish") && (
                 <SelectField<MenuKind>
                   label="Type"
                   value={kind}
                   onChange={setKind}
                   hint={kindHints[kind]}
-                  options={menuKinds.map((entry) => ({ value: entry.id, label: entry.name }))}
+                  options={menuKinds
+                    .filter((entry) => !item || entry.id !== "add_on")
+                    .map((entry) => ({ value: entry.id, label: entry.name }))}
                 />
               )}
             </div>
@@ -342,6 +380,32 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
               </li>
             ))}
           </ul>
+          {kind === "combo" && !item && sizes[0] && (
+            <div className="mt-3">
+              <BundlePriceFields
+                normal={normalTotal(
+                  combo.map((part) => ({ sizeId: part.sizeId, quantity: Number(part.quantity) })),
+                  choices.map((choice) => ({
+                    picks: Number(choice.picks),
+                    perPick: Number(choice.perPick),
+                    sizeIds: choice.sizeIds,
+                  })),
+                  (sizeId) => {
+                    const owner = siblings.find((entry) =>
+                      entry.sizes.some((size) => size.id === sizeId),
+                    );
+                    return (
+                      owner?.branches.find((place) => place.branchId === branches[0]?.id)?.prices[
+                        sizeId
+                      ] ?? null
+                    );
+                  },
+                )}
+                price={sizes[0].price}
+                onPrice={(price) => changeSize(sizes[0]!.id, { price })}
+              />
+            </div>
+          )}
           {kind !== "combo" && (
             <Button
               type="button"
@@ -355,7 +419,7 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
         </Panel>
 
         {kind === "combo" && restaurantId && (
-          <Panel title="What the combo includes">
+          <Panel title="Always included">
             {parts.length === 0 ? (
               <p className="text-muted-foreground">Add its dishes to the menu first.</p>
             ) : (
@@ -416,6 +480,10 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
               </div>
             )}
           </Panel>
+        )}
+
+        {kind === "combo" && restaurantId && (
+          <BundleChoices choices={choices} options={parts} onChange={setEdited} />
         )}
 
         {kind === "dish" && addOns.length > 0 && (

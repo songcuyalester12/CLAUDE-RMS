@@ -2,7 +2,7 @@
 export const menuKinds = [
   { id: "dish", name: "Dish or drink" },
   { id: "add_on", name: "Add-on" },
-  { id: "combo", name: "Combo meal" },
+  { id: "combo", name: "Bundle" },
 ] as const;
 export type MenuKind = (typeof menuKinds)[number]["id"];
 

@@ -1,3 +1,4 @@
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +11,9 @@ import { profitability } from "@/features/costing/profit";
 import type { CostRow } from "@/features/costing/use-menu-costs";
 import { useRecordAction } from "@/lib/database";
 import { percent, pesoExact } from "@/lib/format";
-import { requestPrices, type MenuItem } from "./menu-service";
+import { normalTotal } from "./bundle-price";
+import { BundlePriceFields } from "./bundle-price-fields";
+import { bundleChoicesQuery, menuQuery, requestPrices, type MenuItem } from "./menu-service";
 
 /** New prices for one branch, with what each would mean for the food cost before it is sent. */
 export function PriceForm({
@@ -26,6 +29,19 @@ export function PriceForm({
 }) {
   const { access } = useAccess();
   const save = useRecordAction(requestPrices);
+  const { data: menu } = useSuspenseQuery(menuQuery);
+  const choices = useQuery({ ...bundleChoicesQuery(item.id), enabled: item.kind === "combo" });
+  const normal =
+    item.kind === "combo"
+      ? normalTotal(
+          item.combo,
+          choices.data ?? [],
+          (sizeId) =>
+            menu.items
+              .find((entry) => entry.sizes.some((size) => size.id === sizeId))
+              ?.branches.find((entry) => entry.branchId === branchId)?.prices[sizeId] ?? null,
+        )
+      : null;
   const place = item.branches.find((entry) => entry.branchId === branchId);
   const tax = access.branches.find((branch) => branch.id === branchId)?.tax;
   const [id] = useState(() => crypto.randomUUID());
@@ -106,6 +122,13 @@ export function PriceForm({
               value={prices[size.id] ?? ""}
               onChange={(event) => setPrices({ ...prices, [size.id]: event.target.value })}
             />
+            {item.kind === "combo" && (
+              <BundlePriceFields
+                normal={normal}
+                price={prices[size.id] ?? ""}
+                onPrice={(value) => setPrices({ ...prices, [size.id]: value })}
+              />
+            )}
             {promo && item.kind !== "combo" && (
               <FormField
                 label={

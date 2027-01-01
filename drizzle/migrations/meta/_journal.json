@@ -176,6 +176,13 @@
       "when": 1798638176585,
       "tag": "0024_pos_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798638176586,
+      "tag": "0025_bundle_choices",
+      "breakpoints": true
     }
   ]
 }

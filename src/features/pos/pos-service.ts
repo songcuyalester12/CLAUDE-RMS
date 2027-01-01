@@ -28,6 +28,20 @@ const menuSchema = z.array(
     // Servings the stock can still make. Null when there is nothing to count.
     left: z.number().nullable(),
     leftTakeout: z.number().nullable(),
+    // Defaults keep the screen working until the database is updated.
+    choices: z
+      .array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          picks: z.number(),
+          perPick: z.number(),
+          options: z.array(
+            z.object({ sizeId: z.string(), name: z.string(), soldOut: z.boolean() }),
+          ),
+        }),
+      )
+      .default([]),
   }),
 );
 export type SellableSize = z.infer<typeof menuSchema>[number];
@@ -77,6 +91,9 @@ const orderSchema = z.object({
       ready: z.boolean(),
       note: z.string().nullable(),
       parentId: z.string().nullable(),
+      choices: z.array(z.string()).default([]),
+      picks: z.array(z.object({ choice_id: z.string(), size_id: z.string() })).default([]),
+      parts: z.array(z.string()).default([]),
       amount: z.number().nullable(),
       applied: z.enum(["none", "promo", "statutory", "manager"]).nullable(),
     }),
@@ -163,6 +180,9 @@ export const ordersQuery = (branchId: string) =>
     refetchInterval: live,
   });
 
+export const readOrder = async (id: string) =>
+  orderSchema.parse(await call("get_pos_order", { _id: id }));
+
 export const orderQuery = (id: string) =>
   queryOptions({
     queryKey: [...root, "order", id],
@@ -211,12 +231,21 @@ export const overviewQuery = (branchId: string) =>
     refetchInterval: live,
   });
 
+/** One flavor chosen for a bundle. */
+export type Pick = { choice_id: string; size_id: string };
+
 export const saveOrder = (input: {
   id: string;
   branchId: string;
   orderType: OrderType;
   tableNo: string;
-  add: { id: string; sizeId: string; note?: string | null; parentId?: string | null }[];
+  add: {
+    id: string;
+    sizeId: string;
+    note?: string | null;
+    parentId?: string | null;
+    picks?: Pick[] | undefined;
+  }[];
   remove: string[];
 }) =>
   call("save_pos_order", {
@@ -229,6 +258,7 @@ export const saveOrder = (input: {
       size_id: line.sizeId,
       note: line.note ?? null,
       parent_id: line.parentId ?? null,
+      choices: line.picks ?? [],
     })),
     _remove: input.remove,
   });

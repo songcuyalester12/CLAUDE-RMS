@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { FormError, FormField } from "@/components/shared/form-field";
 import { SearchBox } from "@/components/shared/search-box";
+import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/database";
 import { pesoExact } from "@/lib/format";
@@ -19,10 +20,38 @@ const menuSchema = z.object({
       category: z.string(),
       price: z.number(),
       soldOut: z.boolean(),
+      choices: z
+        .array(
+          z.object({
+            id: z.string(),
+            label: z.string(),
+            picks: z.number(),
+            options: z.array(
+              z.object({ sizeId: z.string(), name: z.string(), soldOut: z.boolean() }),
+            ),
+          }),
+        )
+        .default([]),
     }),
   ),
 });
 type Item = z.infer<typeof menuSchema>["items"][number];
+/** A line in the customer's basket. Each bundle has its own, so each can have its own flavor. */
+interface Basket {
+  sizeId: string;
+  quantity: number;
+  note: string;
+  /** Chosen flavors, by choice and position. */
+  picks: Record<string, string>;
+}
+const slotsOf = (item: Item) =>
+  item.choices.flatMap((choice) =>
+    Array.from({ length: choice.picks }, (_, index) => ({
+      key: `${choice.id}-${index}`,
+      choice,
+      label: choice.picks > 1 ? `${choice.label} ${index + 1}` : choice.label,
+    })),
+  );
 const label = (item: Item) =>
   item.sizeName === "Regular" ? item.name : `${item.name} (${item.sizeName})`;
 
@@ -33,7 +62,7 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
     retry: false,
   });
   const [tableNo, setTableNo] = useState(table);
-  const [picked, setPicked] = useState<Record<string, { quantity: number; note: string }>>({});
+  const [picked, setPicked] = useState<Record<string, Basket>>({});
   const [search, setSearch] = useState("");
   // A new id only after an order goes through, so pressing twice sends it once.
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -44,10 +73,14 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
         _token: token,
         _id: id,
         _table_no: tableNo,
-        _lines: Object.entries(picked).map(([sizeId, line]) => ({
-          size_id: sizeId,
+        _lines: Object.values(picked).map((line) => ({
+          size_id: line.sizeId,
           quantity: line.quantity,
           note: line.note,
+          choices: Object.entries(line.picks).map(([slot, sizeId]) => ({
+            choice_id: slot.slice(0, slot.lastIndexOf("-")),
+            size_id: sizeId,
+          })),
         })),
       }),
     onSuccess: () => {
@@ -68,18 +101,40 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
   const shown = items.filter((item) =>
     label(item).toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const chosen = items.filter((item) => picked[item.sizeId]);
-  const total = chosen.reduce((sum, item) => sum + item.price * picked[item.sizeId]!.quantity, 0);
-  const change = (sizeId: string, by: number) => {
+  const basket = Object.entries(picked).flatMap(([key, line]) => {
+    const item = items.find((entry) => entry.sizeId === line.sizeId);
+    return item ? [{ key, line, item }] : [];
+  });
+  const total = basket.reduce((sum, entry) => sum + entry.item.price * entry.line.quantity, 0);
+  const count = (sizeId: string) =>
+    basket
+      .filter((entry) => entry.line.sizeId === sizeId)
+      .reduce((sum, entry) => sum + entry.line.quantity, 0);
+  const unchosen = basket.some((entry) =>
+    slotsOf(entry.item).some((slot) => !entry.line.picks[slot.key]),
+  );
+  const change = (item: Item, by: number) => {
     setSent(false);
     setPicked((current) => {
       const next = { ...current };
-      const quantity = Math.min(20, (next[sizeId]?.quantity ?? 0) + by);
-      if (quantity <= 0) delete next[sizeId];
-      else next[sizeId] = { note: next[sizeId]?.note ?? "", quantity };
+      const own = Object.keys(next).filter((key) => next[key]!.sizeId === item.sizeId);
+      // A bundle is added one at a time; other dishes count up on one line.
+      const key =
+        item.choices.length === 0
+          ? item.sizeId
+          : by > 0
+            ? crypto.randomUUID()
+            : own[own.length - 1]!;
+      const quantity = Math.min(20, (next[key]?.quantity ?? 0) + by);
+      if (quantity <= 0) delete next[key];
+      else {
+        next[key] = { sizeId: item.sizeId, note: "", picks: {}, ...next[key], quantity };
+      }
       return next;
     });
   };
+  const update = (key: string, part: Partial<Basket>) =>
+    setPicked((current) => ({ ...current, [key]: { ...current[key]!, ...part } }));
 
   return (
     <main className="mx-auto max-w-lg space-y-4 p-4 pb-10">
@@ -111,24 +166,24 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
-                    {picked[item.sizeId] && (
+                    {count(item.sizeId) > 0 && (
                       <>
                         <Button
                           variant="outline"
                           className="h-11 w-11"
                           aria-label={`Remove one ${label(item)}`}
-                          onClick={() => change(item.sizeId, -1)}
+                          onClick={() => change(item, -1)}
                         >
                           −
                         </Button>
-                        <span className="w-6 text-center">{picked[item.sizeId]!.quantity}</span>
+                        <span className="w-6 text-center">{count(item.sizeId)}</span>
                       </>
                     )}
                     <Button
                       className="h-11 w-11"
                       disabled={item.soldOut}
                       aria-label={`Add ${label(item)}`}
-                      onClick={() => change(item.sizeId, 1)}
+                      onClick={() => change(item, 1)}
                     >
                       +
                     </Button>
@@ -138,22 +193,30 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
           </ul>
         </section>
       ))}
-      {chosen.length > 0 && (
+      {basket.length > 0 && (
         <section className="space-y-3 rounded-lg border-2 bg-card p-4">
           <h2 className="font-semibold">Your order</h2>
-          {chosen.map((item) => (
-            <FormField
-              key={item.sizeId}
-              label={`${picked[item.sizeId]!.quantity} x ${label(item)}: note (optional)`}
-              value={picked[item.sizeId]!.note}
-              maxLength={100}
-              onChange={(event) =>
-                setPicked({
-                  ...picked,
-                  [item.sizeId]: { ...picked[item.sizeId]!, note: event.target.value },
-                })
-              }
-            />
+          {basket.map(({ key, line, item }) => (
+            <div key={key} className="space-y-2">
+              {slotsOf(item).map((slot) => (
+                <SelectField
+                  key={slot.key}
+                  label={`${label(item)}: ${slot.label}`}
+                  placeholder="Choose"
+                  value={line.picks[slot.key] ?? ""}
+                  options={slot.choice.options
+                    .filter((option) => !option.soldOut)
+                    .map((option) => ({ value: option.sizeId, label: option.name }))}
+                  onChange={(value) => update(key, { picks: { ...line.picks, [slot.key]: value } })}
+                />
+              ))}
+              <FormField
+                label={`${line.quantity} x ${label(item)}: note (optional)`}
+                value={line.note}
+                maxLength={100}
+                onChange={(event) => update(key, { note: event.target.value })}
+              />
+            </div>
           ))}
           <p className="flex justify-between text-lg font-semibold">
             <span>Estimated total</span>
@@ -162,7 +225,7 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
           <FormError message={send.error?.message ?? null} />
           <Button
             className="h-12 w-full"
-            disabled={send.isPending || tableNo.trim() === ""}
+            disabled={send.isPending || tableNo.trim() === "" || unchosen}
             onClick={() => send.mutate()}
           >
             {send.isPending ? "Sending…" : "Send order"}

@@ -11,6 +11,7 @@ import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { pesoExact } from "@/lib/format";
 import { CancelDialog } from "./cancel-dialog";
+import { ChoiceDialog } from "./choice-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { SplitDialog } from "./split-dialog";
 import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dialogs";
@@ -18,6 +19,7 @@ import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
 import { StaleNote } from "./stale-note";
 import { PrintButtons } from "./print-buttons";
+import { kitchenLine } from "./slip-lines";
 import { print, usePrinter } from "@/features/printing/printer";
 import { kitchenSlip } from "@/features/printing/slips";
 import { PaymentDialog } from "./payment-dialog";
@@ -28,12 +30,14 @@ import {
   floorQuery,
   posMenuQuery,
   orderPlace,
+  readOrder,
   saveOrder,
   sendOrder,
   setDelivery,
   setSoldOut,
   type Delivery,
   type OrderType,
+  type Pick,
   type SellableSize,
 } from "./pos-service";
 import { tableLabel } from "./table-label";
@@ -44,6 +48,8 @@ interface Added {
   dish: SellableSize;
   note?: string | null;
   parentId?: string | null;
+  picks?: Pick[] | undefined;
+  choices?: string[] | undefined;
 }
 
 /** One order: pick dishes, send them to the kitchen, take payment. */
@@ -82,6 +88,8 @@ export function OrderScreen({
   const [type, setType] = useState<OrderType>("dine_in");
   const [table, setTable] = useState<string | null>(startTable ?? null);
   const [paying, setPaying] = useState(false);
+  // The bundle waiting for its flavor, and the dish it is an extra for.
+  const [choosing, setChoosing] = useState<SellableSize | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const data = order.data;
@@ -112,6 +120,8 @@ export function OrderScreen({
         cancelled: false,
         note: entry.note ?? null,
         parentId: entry.parentId ?? null,
+        choices: entry.choices ?? [],
+        picks: entry.picks ?? [],
       })),
   ];
   const live = lines.filter((line) => !line.cancelled);
@@ -132,6 +142,7 @@ export function OrderScreen({
         sizeId: entry.dish.sizeId,
         note: entry.note ?? null,
         parentId: entry.parentId ?? null,
+        picks: entry.picks,
       }));
     await save.mutateAsync({ id, branchId, orderType, tableNo, add, remove });
     setSaved(true);
@@ -156,7 +167,13 @@ export function OrderScreen({
   }
 
   /** More of the same, with the same note. */
-  function addMore(count: number, sizeId: string, note: string | null, parentId: string | null) {
+  function addMore(
+    count: number,
+    sizeId: string,
+    note: string | null,
+    parentId: string | null,
+    chosen: { picks?: Pick[] | undefined; choices?: string[] | undefined },
+  ) {
     const dish = menu.data?.find((item) => item.sizeId === sizeId);
     if (!dish || dish.soldOut) return setProblem("This dish is not on sale now.");
     const left = leftOf(dish);
@@ -169,6 +186,8 @@ export function OrderScreen({
       dish,
       note,
       parentId,
+      picks: chosen.picks,
+      choices: chosen.choices,
     }));
     setAdded((current) => [...current, ...more]);
   }
@@ -213,7 +232,11 @@ export function OrderScreen({
         <MenuPicker
           dishes={offered}
           leftOf={leftOf}
-          onPick={(dish) => setAdded([...added, { id: crypto.randomUUID(), dish }])}
+          onPick={(dish) =>
+            dish.choices.length > 0
+              ? setChoosing(dish)
+              : setAdded([...added, { id: crypto.randomUUID(), dish }])
+          }
           {...((can("pos.pay") || can("pos.manage")) && {
             onSoldOut: (dish: SellableSize) =>
               void run(async () => {
@@ -306,6 +329,11 @@ export function OrderScreen({
                       Extra for {lines.find((line) => line.id === group.parentId)?.name}
                     </span>
                   )}
+                  {group.choices?.map((choice) => (
+                    <span key={choice} className="block text-sm">
+                      {choice}
+                    </span>
+                  ))}
                   {group.note && <span className="block text-sm font-medium">{group.note}</span>}
                 </span>
                 {!group.cancelled && isOpen && (
@@ -320,10 +348,12 @@ export function OrderScreen({
                         {!group.parentId && (
                           <ExtraDialog
                             name={group.name}
-                            dishes={offered.map((dish) => ({
-                              ...dish,
-                              soldOut: dish.soldOut || leftOf(dish) === 0,
-                            }))}
+                            dishes={offered
+                              .filter((dish) => dish.choices.length === 0)
+                              .map((dish) => ({
+                                ...dish,
+                                soldOut: dish.soldOut || leftOf(dish) === 0,
+                              }))}
                             onPick={(dish) =>
                               setAdded((current) => [
                                 ...current,
@@ -349,7 +379,7 @@ export function OrderScreen({
                       disabled={busy}
                       aria-label={`Add one ${group.name}`}
                       onClick={() =>
-                        addMore(1, group.sizeId, group.note ?? null, group.parentId ?? null)
+                        addMore(1, group.sizeId, group.note ?? null, group.parentId ?? null, group)
                       }
                     >
                       +1
@@ -360,7 +390,7 @@ export function OrderScreen({
                       disabled={busy}
                       aria-label={`Add five ${group.name}`}
                       onClick={() =>
-                        addMore(5, group.sizeId, group.note ?? null, group.parentId ?? null)
+                        addMore(5, group.sizeId, group.note ?? null, group.parentId ?? null, group)
                       }
                     >
                       +5
@@ -396,25 +426,25 @@ export function OrderScreen({
                 onClick={() =>
                   void run(async () => {
                     // Noted before saving, which moves them off the screen's own list.
-                    const going = unsent.map((line) => ({
-                      name: line.name,
-                      note: line.note ?? null,
-                      forDish: lines.find((other) => other.id === line.parentId)?.name ?? null,
-                      parts: [],
-                    }));
-                    const place = orderPlace({
-                      orderType,
-                      tableNo,
-                      customerName: details.name || null,
-                    });
+                    const going = new Set(unsent.map((line) => line.id));
                     await store();
                     const result = await send.mutateAsync(id);
                     if (printer.connected && printer.settings.kitchenOnSend) {
-                      const reference = data?.reference ?? "New order";
                       // The order is sent even when the paper fails.
-                      void print(kitchenSlip(place, reference, going, new Date())).catch(
-                        (error: Error) => toast.error(error.message),
-                      );
+                      void readOrder(id)
+                        .then((sentOrder) =>
+                          print(
+                            kitchenSlip(
+                              orderPlace(sentOrder),
+                              sentOrder.reference,
+                              sentOrder.lines
+                                .filter((line) => going.has(line.id))
+                                .map((line) => kitchenLine(line, sentOrder.lines)),
+                              new Date(),
+                            ),
+                          ),
+                        )
+                        .catch((error: Error) => toast.error(error.message));
                     }
                     toast.success(
                       result.warnings > 0
@@ -511,6 +541,17 @@ export function OrderScreen({
         </div>
       </Panel>
 
+      <ChoiceDialog
+        dish={choosing}
+        onClose={() => setChoosing(null)}
+        onAdd={(picks, names) => {
+          setAdded((current) => [
+            ...current,
+            { id: crypto.randomUUID(), dish: choosing!, picks, choices: names },
+          ]);
+          setChoosing(null);
+        }}
+      />
       {data && <PaymentDialog order={data} open={paying} onClose={() => setPaying(false)} />}
     </div>
   );

@@ -17,7 +17,15 @@ import { useBranches } from "@/features/inventory/use-branches";
 import { useRecordAction } from "@/lib/database";
 import { percent, pesoExact } from "@/lib/format";
 import { MenuPhoto } from "./menu-photo";
-import { itemHistoryQuery, menuQuery, photosQuery, pricesQuery, setStatus } from "./menu-service";
+import {
+  bundleChoicesQuery,
+  itemHistoryQuery,
+  menuQuery,
+  photosQuery,
+  pricesQuery,
+  setStatus,
+  sizeLabel,
+} from "./menu-service";
 import { PriceForm } from "./price-form";
 import { PriceList } from "./price-list";
 import { menuLook } from "./statuses";
@@ -38,6 +46,10 @@ export function ItemPage({ id }: { id: string }) {
   const { data: photos = {} } = useQuery(photosQuery(item?.imagePath ? [item.imagePath] : []));
   const costs = useMenuCosts().filter((row) => row.itemId === id);
   const change = useRecordAction(setStatus);
+  const choices = useQuery({
+    ...bundleChoicesQuery(id),
+    enabled: item?.kind === "combo" && can("menu.manage"),
+  });
   if (!item) return <ItemMissing />;
 
   const canManage = can("menu.manage");
@@ -113,9 +125,20 @@ export function ItemPage({ id }: { id: string }) {
                   value: `${percent(item.targetPct)}${item.ownTargetPct === null ? ", from the restaurant" : ""}`,
                 },
                 item.combo.length > 0 && {
-                  label: "The combo includes",
+                  label: "Always included",
                   value: item.combo.map((part) => `${part.quantity} × ${part.label}`).join(", "),
                 },
+                ...(choices.data ?? []).map((choice) => ({
+                  label: `Customer chooses: ${choice.label} (${choice.picks})`,
+                  value: choice.sizeIds
+                    .map((sizeId) => {
+                      const owner = menu.items.find((entry) =>
+                        entry.sizes.some((size) => size.id === sizeId),
+                      );
+                      return owner ? sizeLabel(owner, sizeId) : "Item";
+                    })
+                    .join(", "),
+                })),
                 addOns.length > 0 && {
                   label: "Add-ons",
                   value: addOns.map((entry) => entry.name).join(", "),

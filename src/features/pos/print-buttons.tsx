@@ -8,7 +8,7 @@ import { billSlip, kitchenSlip, receiptSlip, type Header } from "@/features/prin
 import { OrderSlip } from "./order-slip";
 import { methodName } from "./payments";
 import { orderPlace, quoteOrder, type Order } from "./pos-service";
-import { slipLines } from "./slip-lines";
+import { kitchenLine, slipLines } from "./slip-lines";
 
 /** One tap to the Bluetooth printer. Without one, the browser's own print stays. */
 export function PrintButtons({
@@ -115,12 +115,7 @@ export function PrintButtons({
                 kitchenSlip(
                   bill.place,
                   order.reference,
-                  sent.map((line) => ({
-                    name: line.name,
-                    note: line.note,
-                    forDish: lines.find((other) => other.id === line.parentId)?.name ?? null,
-                    parts: [],
-                  })),
+                  sent.map((line) => kitchenLine(line, lines)),
                   new Date(),
                 ),
               ),

@@ -2794,6 +2794,7 @@ export type Database = {
         Returns: Json
       }
       list_branch_staff: { Args: { _branch_id: string }; Returns: Json }
+      list_bundle_choices: { Args: { _item_id: string }; Returns: Json }
       list_employees: { Args: Record<PropertyKey, never>; Returns: Json }
       list_ingredient_costs: { Args: Record<PropertyKey, never>; Returns: Json }
       list_ingredients: { Args: Record<PropertyKey, never>; Returns: Json }

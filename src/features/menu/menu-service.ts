@@ -153,7 +153,34 @@ export interface MenuItemInput {
   branches: { branchId: string; status: MenuStatus }[];
   addOnIds: string[];
   combo: { sizeId: string; quantity: number }[];
+  /** Left out to keep the bundle's choices as they are. */
+  choices?: ChoiceInput[] | undefined;
 }
+
+export interface ChoiceInput {
+  label: string;
+  picks: number;
+  /** How much of the flavor's dish one pick takes. */
+  perPick: number;
+  sizeIds: string[];
+}
+
+const choiceSchema = z.array(
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    picks: z.number(),
+    perPick: z.number(),
+    sizeIds: z.array(z.string()),
+  }),
+);
+
+export const bundleChoicesQuery = (itemId: string) =>
+  queryOptions({
+    queryKey: [...root, "choices", itemId],
+    queryFn: async () =>
+      choiceSchema.parse(await call("list_bundle_choices", { _item_id: itemId })),
+  });
 
 export const saveItem = (input: MenuItemInput) =>
   call("save_menu_item", {
@@ -168,6 +195,14 @@ export const saveItem = (input: MenuItemInput) =>
       target_food_cost_pct: input.targetPct,
       dine_in: input.dineIn,
       takeout: input.takeout,
+      ...(input.choices && {
+        choices: input.choices.map((choice) => ({
+          label: choice.label,
+          picks: choice.picks,
+          per_pick: choice.perPick,
+          size_ids: choice.sizeIds,
+        })),
+      }),
     },
     _sizes: input.sizes,
     _branches: input.branches.map((branch) => ({

@@ -12,6 +12,9 @@ export interface Serving {
   note?: string | null;
   /** The serving this one is an extra for. */
   parentId?: string | null;
+  /** The flavors chosen for a bundle: their names, and what to send to order the same again. */
+  choices?: string[];
+  picks?: { choice_id: string; size_id: string }[];
 }
 
 export interface ServingGroup extends Omit<Serving, "id"> {
@@ -31,6 +34,7 @@ export function groupLines(lines: readonly Serving[]): ServingGroup[] {
       line.ready ?? false,
       line.note ?? "",
       line.parentId ?? "",
+      (line.choices ?? []).join(","),
     ].join("|");
     const group = groups.get(key);
     if (group) group.ids.push(id);
