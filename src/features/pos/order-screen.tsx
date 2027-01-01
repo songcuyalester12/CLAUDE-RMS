@@ -156,16 +156,16 @@ export function OrderScreen({
     );
     const stored = (data?.lines ?? []).filter((line) => ids.includes(line.id));
     if (stored.length > 0) {
-      void run(() =>
-        save.mutateAsync({
+      void run(async () => {
+        await save.mutateAsync({
           id,
           branchId,
           orderType,
           tableNo,
           add: stored.map((line) => ({ id: line.id, sizeId: line.sizeId, note })),
           remove: [],
-        }),
-      );
+        });
+      });
     }
   }
 
