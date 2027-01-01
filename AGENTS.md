@@ -15,8 +15,9 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database.** The owner moved the database to their own Supabase account, so
+  Lovable no longer manages it. Add a new file in `drizzle/migrations` (never edit
+  one already applied) and apply the files in order, one per transaction.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep
@@ -48,3 +49,4 @@ use the editor.
 - A posted `stock_receipts` row is also the supplier's bill, and what is owed is its total minus paid payments, never stored, so stock, bills and payments cannot drift apart. Payments never post to stock or expenses.
 - Who may approve money is the `approval_limits` table through `can_approve_amount`; a missing row means no approval right. Document numbers come from `next_document_number`, so refused forms leave no gaps.
 - `src/lib/database.ts` is the one place that calls database functions and turns their error codes into sentences.
+- Point of sale orders, payments and cancellations change only through the `*_pos_*` database functions; stock leaves when an order is sent to the kitchen, and a shortage is recorded in `pos_warnings` instead of blocking the sale.

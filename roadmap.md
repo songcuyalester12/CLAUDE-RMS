@@ -45,8 +45,9 @@
 - [ ] Walkthrough as owner, manager and kitchen staff on computer and phone
 - [ ] Closing summary: features, database changes, tests, limitations
 
-## Next, when the owner asks for it
-- [ ] Point of Sale for the owner's two restaurants
+## Phase 6: point of sale
+- [x] Orders, send to kitchen with stock deduction, cash and GCash, senior and PWD discount, promo prices, cancellations with manager approval, waiter role, order slip
+- [ ] Move to the owner's own Supabase account before first use (waits on: the owner)
 
 ## Later
 - [ ] Open the system to other restaurant owners, each seeing only their own data
