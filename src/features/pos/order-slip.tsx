@@ -1,0 +1,59 @@
+import { Fragment } from "react";
+import { createPortal } from "react-dom";
+
+import { Button } from "@/components/ui/button";
+import { business } from "@/config/business";
+import { formatDateTime } from "@/lib/dates";
+import { pesoExact } from "@/lib/format";
+import type { Order } from "./pos-service";
+
+const applied = { promo: "promo price", statutory: "senior/PWD price", none: "" } as const;
+
+/** A paper copy of the order. Only the slip itself is printed (see styles.css). */
+export function OrderSlip({ order }: { order: Order }) {
+  const lines = order.lines.filter((line) => !line.cancelled);
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <Button variant="outline" className="h-11 w-full bg-card" onClick={() => window.print()}>
+        Print order slip
+      </Button>
+      {createPortal(
+        <div className="print-slip">
+          <p>
+            <strong>{business.shortName}</strong>
+          </p>
+          <p>
+            {order.reference},{" "}
+            {order.orderType === "dine_in" ? `table ${order.tableNo}` : "takeout"}
+          </p>
+          {order.paidAt && <p>{formatDateTime(order.paidAt)}</p>}
+          <hr />
+          {lines.map((line) => (
+            <Fragment key={line.id}>
+              <p>
+                1 × {line.name} {pesoExact(line.amount ?? line.price)}
+                {line.applied && line.applied !== "none" && ` (${applied[line.applied]})`}
+              </p>
+            </Fragment>
+          ))}
+          <hr />
+          {order.discount !== null && order.discount > 0 && (
+            <p>Discount {pesoExact(order.discount)}</p>
+          )}
+          {order.vat !== null && order.vat > 0 && <p>VAT included {pesoExact(order.vat)}</p>}
+          <p>
+            <strong>
+              Total {pesoExact(order.total ?? lines.reduce((sum, line) => sum + line.price, 0))}
+            </strong>
+          </p>
+          {order.method && (
+            <p>Paid by {order.method === "cash" ? "cash" : `GCash ${order.paymentReference}`}</p>
+          )}
+          <p>This is not an official receipt.</p>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

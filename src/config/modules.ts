@@ -52,12 +52,7 @@ export const modules = [
     group: "Sales",
     icon: Store,
     summary: "Take orders and record every sale, so nothing leaves the kitchen unbilled.",
-    planned: [
-      "Take dine-in, takeout and delivery orders",
-      "Apply senior citizen, PWD and promo discounts",
-      "Require a reason and approval for every void or cancellation",
-      "Deduct ingredients from stock as dishes are sold",
-    ],
+    planned: [],
   },
   {
     id: "menu-management",

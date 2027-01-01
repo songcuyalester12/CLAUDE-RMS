@@ -138,3 +138,19 @@
     color: var(--color-foreground);
   }
 }
+
+/* The order slip is hidden on screen. When printing, it is the only thing on the page. */
+.print-slip {
+  display: none;
+}
+@media print {
+  body:has(> .print-slip) > :not(.print-slip) {
+    display: none !important;
+  }
+  .print-slip {
+    display: block;
+    color: black;
+    font-size: 12px;
+    max-width: 80mm;
+  }
+}
