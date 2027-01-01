@@ -30,6 +30,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedStockReceivingRouteImport } from './routes/_authenticated/stock-receiving'
 import { Route as AuthenticatedStockTransfersRouteImport } from './routes/_authenticated/stock-transfers'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
+import { Route as AuthenticatedTimeClockRouteImport } from './routes/_authenticated/time-clock'
 import { Route as AuthenticatedWastageRouteImport } from './routes/_authenticated/wastage'
 import { Route as OrderTokenRouteImport } from './routes/order.$token'
 import { Route as AuthenticatedFoodCostingIndexRouteImport } from './routes/_authenticated/food-costing.index'
@@ -185,6 +186,11 @@ const AuthenticatedStockTransfersRoute =
 const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTimeClockRoute = AuthenticatedTimeClockRouteImport.update({
+  id: '/time-clock',
+  path: '/time-clock',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedWastageRoute = AuthenticatedWastageRouteImport.update({
@@ -459,6 +465,7 @@ export interface FileRoutesByFullPath {
   '/stock-receiving': typeof AuthenticatedStockReceivingRouteWithChildren
   '/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
+  '/time-clock': typeof AuthenticatedTimeClockRoute
   '/wastage': typeof AuthenticatedWastageRoute
   '/order/$token': typeof OrderTokenRoute
   '/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
@@ -515,6 +522,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/stock-transfers': typeof AuthenticatedStockTransfersRoute
+  '/time-clock': typeof AuthenticatedTimeClockRoute
   '/wastage': typeof AuthenticatedWastageRoute
   '/order/$token': typeof OrderTokenRoute
   '/': typeof AuthenticatedIndexRoute
@@ -581,6 +589,7 @@ export interface FileRoutesById {
   '/_authenticated/stock-receiving': typeof AuthenticatedStockReceivingRouteWithChildren
   '/_authenticated/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
+  '/_authenticated/time-clock': typeof AuthenticatedTimeClockRoute
   '/_authenticated/wastage': typeof AuthenticatedWastageRoute
   '/order/$token': typeof OrderTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -648,6 +657,7 @@ export interface FileRouteTypes {
     | '/stock-receiving'
     | '/stock-transfers'
     | '/suppliers'
+    | '/time-clock'
     | '/wastage'
     | '/order/$token'
     | '/food-costing/items'
@@ -704,6 +714,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/stock-transfers'
+    | '/time-clock'
     | '/wastage'
     | '/order/$token'
     | '/'
@@ -769,6 +780,7 @@ export interface FileRouteTypes {
     | '/_authenticated/stock-receiving'
     | '/_authenticated/stock-transfers'
     | '/_authenticated/suppliers'
+    | '/_authenticated/time-clock'
     | '/_authenticated/wastage'
     | '/order/$token'
     | '/_authenticated/'
@@ -968,6 +980,13 @@ declare module '@tanstack/react-router' {
       path: '/suppliers'
       fullPath: '/suppliers'
       preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/time-clock': {
+      id: '/_authenticated/time-clock'
+      path: '/time-clock'
+      fullPath: '/time-clock'
+      preLoaderRoute: typeof AuthenticatedTimeClockRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/wastage': {
@@ -1478,6 +1497,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStockReceivingRoute: typeof AuthenticatedStockReceivingRouteWithChildren
   AuthenticatedStockTransfersRoute: typeof AuthenticatedStockTransfersRoute
   AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRouteWithChildren
+  AuthenticatedTimeClockRoute: typeof AuthenticatedTimeClockRoute
   AuthenticatedWastageRoute: typeof AuthenticatedWastageRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
@@ -1503,6 +1523,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedStockReceivingRouteWithChildren,
   AuthenticatedStockTransfersRoute: AuthenticatedStockTransfersRoute,
   AuthenticatedSuppliersRoute: AuthenticatedSuppliersRouteWithChildren,
+  AuthenticatedTimeClockRoute: AuthenticatedTimeClockRoute,
   AuthenticatedWastageRoute: AuthenticatedWastageRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }

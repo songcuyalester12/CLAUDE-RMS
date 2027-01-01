@@ -9,6 +9,14 @@ type NullableArgs<Name extends keyof Functions> = {
 };
 
 const messages: Record<string, string> = {
+  pin_wrong: "Wrong PIN. Try again.",
+  pin_locked: "Too many wrong PINs. Wait 5 minutes, or ask the manager to set a new PIN.",
+  pin_missing: "You have no PIN yet. Ask the manager to set one.",
+  pin_format: "A PIN is exactly 4 numbers.",
+  clock_state: "That step was already done. Close this and tap your name again.",
+  photo_required: "A photo is needed to time in. Check that the camera is allowed.",
+  own_record: "Only the owner can change your own hours.",
+  time_invalid: "Choose a time that is not in the future.",
   insufficient_stock: "There is not enough stock in this location. Stock cannot go below zero.",
   cost_required: "Set its unit cost first, on the Ingredients page.",
   opening_exists: "Opening stock is already recorded here. Use Adjust stock instead.",
@@ -126,6 +134,11 @@ const messages: Record<string, string> = {
   prepared_required: "Say whether the food was already prepared.",
 };
 
+/** For a refusal that a database function returns instead of raising. */
+export function refusal(code: string): Error {
+  return new Error(messages[code] ?? "The change could not be saved. Please try again.");
+}
+
 function toError(error: { code?: string; message: string; details?: string | null }): Error {
   const known = messages[error.message];
   if (known) return new Error(error.details ? `${error.details}: ${known}` : known);
@@ -155,7 +168,7 @@ export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Ou
     mutationFn: run,
     onSettled: () =>
       Promise.all(
-        ["purchasing", "inventory", "kitchen", "audit-logs", "pos"].map((key) =>
+        ["purchasing", "inventory", "kitchen", "audit-logs", "pos", "attendance"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

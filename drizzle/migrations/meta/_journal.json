@@ -148,6 +148,13 @@
       "when": 1798638156583,
       "tag": "0020_pos_export",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798638166583,
+      "tag": "0021_attendance",
+      "breakpoints": true
     }
   ]
 }

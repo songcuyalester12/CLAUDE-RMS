@@ -5,6 +5,7 @@ import {
   Calculator,
   ChartColumn,
   ChefHat,
+  Clock,
   CookingPot,
   HandCoins,
   History,
@@ -210,6 +211,15 @@ export const modules = [
       "Side-by-side branch comparison",
       "Print or download any report",
     ],
+  },
+  {
+    id: "time-clock",
+    to: "/time-clock",
+    title: "Time Clock",
+    group: "Administration",
+    icon: Clock,
+    summary: "Staff time in and out, breaks, lateness and hours worked.",
+    planned: [],
   },
   {
     id: "employee-management",

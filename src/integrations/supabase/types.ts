@@ -3131,6 +3131,38 @@ export type Database = {
         Args: { _branch_id: string; _from: string; _to: string }
         Returns: Json
       }
+      clock_staff: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      set_attendance_staff: {
+        Args: { _branch_id: string; _employee_id: string; _pin: string; _start: string }
+        Returns: undefined
+      }
+      clock_punch: {
+        Args: { _branch_id: string; _employee_id: string; _id: string; _kind: string; _photo: string; _pin: string }
+        Returns: Json
+      }
+      attendance_add: {
+        Args: { _at: string; _branch_id: string; _employee_id: string; _id: string; _kind: string; _reason: string }
+        Returns: undefined
+      }
+      attendance_fix: {
+        Args: { _at: string; _id: string; _reason: string }
+        Returns: undefined
+      }
+      attendance_remove: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      attendance_report: {
+        Args: { _branch_id: string; _from: string; _to: string }
+        Returns: Json
+      }
+      attendance_photo: {
+        Args: { _id: string }
+        Returns: string
+      }
       pos_setup: {
         Args: { _branch_id: string }
         Returns: Json
