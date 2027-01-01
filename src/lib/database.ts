@@ -80,6 +80,8 @@ const messages: Record<string, string> = {
   category_in_use: "Menu items still use this category. Move or deactivate them first.",
   service_required: "Choose dine-in, takeout or both.",
   size_required: "Keep at least one size.",
+  expense_date: "Choose today or an earlier date.",
+  receipt_missing: "The receipt photo did not upload. Choose it again.",
   choose_flavor: "Choose the flavor for the bundle first.",
   choice_options: "Each choice needs a name, how many picks, and at least one flavor.",
   size_in_combo: "A bundle still includes a size you removed. Change the bundle first.",

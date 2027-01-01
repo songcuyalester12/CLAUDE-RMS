@@ -2798,6 +2798,24 @@ export type Database = {
         Args: { _branch_id: string; _from: string; _to: string }
         Returns: Json
       }
+      save_expense: {
+        Args: {
+          _id: string
+          _branch_id: string
+          _spent_on: string
+          _category: string
+          _amount: number
+          _method: string
+          _note: string
+          _receipt_path: string | null
+        }
+        Returns: undefined
+      }
+      cancel_expense: { Args: { _id: string; _reason: string }; Returns: undefined }
+      list_expenses: {
+        Args: { _branch_id: string; _from: string; _to: string }
+        Returns: Json
+      }
       list_bundle_choices: { Args: { _item_id: string }; Returns: Json }
       list_employees: { Args: Record<PropertyKey, never>; Returns: Json }
       list_ingredient_costs: { Args: Record<PropertyKey, never>; Returns: Json }

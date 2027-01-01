@@ -178,12 +178,7 @@ export const modules = [
     group: "Finance",
     icon: Receipt,
     summary: "Record every peso spent outside ingredient purchases.",
-    planned: [
-      "Record rent, utilities, payroll and repairs",
-      "Attach receipts",
-      "Track petty cash",
-      "Compare spending with a monthly budget",
-    ],
+    planned: [],
   },
   {
     id: "cash-reconciliation",
