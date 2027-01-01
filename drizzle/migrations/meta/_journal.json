@@ -127,6 +127,13 @@
       "when": 1798638076583,
       "tag": "0017_pos_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798638136583,
+      "tag": "0018_pos_ordering",
+      "breakpoints": true
     }
   ]
 }
