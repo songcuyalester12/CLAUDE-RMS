@@ -162,6 +162,13 @@
       "when": 1798638176583,
       "tag": "0022_payroll",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798638176584,
+      "tag": "0023_pos_stock_limit",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,9 @@ const menuSchema = z.array(
     takeout: z.boolean(),
     kind: z.enum(["dish", "add_on", "combo"]),
     soldOut: z.boolean(),
+    // Servings the stock can still make. Null when there is nothing to count.
+    left: z.number().nullable(),
+    leftTakeout: z.number().nullable(),
   }),
 );
 export type SellableSize = z.infer<typeof menuSchema>[number];

@@ -138,7 +138,7 @@ const serving = (item: Item) => ({ id: randomUUID(), size_id: item.size });
 
 async function order(
   lines: { id: string; size_id: string }[],
-  options: { id?: string; type?: string; person?: Person | "waiter" } = {},
+  options: { id?: string; type?: string; person?: Person | "waiter"; remove?: string[] } = {},
 ) {
   const id = options.id ?? randomUUID();
   await call(
@@ -149,7 +149,7 @@ async function order(
     options.type ?? "dine_in",
     "4",
     lines,
-    "{}",
+    options.remove ?? "{}",
   );
   return id;
 }
@@ -346,13 +346,10 @@ describe("sending to the kitchen", () => {
     expect(await onHand(rice)).toBe(0.8);
   });
 
-  it("stops at zero and records the shortage", async () => {
-    const { rice, item } = await dish(0.3, 0.2);
-    await send(await order([serving(item), serving(item)]));
-    expect(await onHand(rice)).toBe(0);
-    expect((await warnings()).map((w) => [w.kind, Number(w.quantity)])).toEqual([
-      ["shortage", 0.1],
-    ]);
+  it("warns, and still sells, when an ingredient was never stocked", async () => {
+    const { item } = await dish(0, 0.2);
+    await send(await order([serving(item)]));
+    expect((await warnings()).map((w) => w.kind)).toEqual(["shortage"]);
   });
 
   it("uses other locations before reporting a shortage", async () => {
@@ -577,5 +574,86 @@ describe("review fixes", () => {
     const id = await order([serving(item)]);
     await call("owner", "set_menu_status", item.id, BRUNCH, "unavailable");
     expect((await pay(id, 100)).total).toBe(100);
+  });
+});
+
+describe("how many are left", () => {
+  type Row = { sizeId: string; left: number | null; leftTakeout: number | null };
+  const left = async (item: Item) =>
+    (await call<Row[]>("cashier", "pos_menu", BRUNCH)).find((row) => row.sizeId === item.size)!;
+
+  async function meal(rice: string, need: number, name = "Meal") {
+    const item = await menuItem(name, 100);
+    await recipe(item, [{ ingredient_id: rice, quantity: need }]);
+    return item;
+  }
+
+  it("counts what the stock can still make", async () => {
+    const item = await meal(await ingredient("Rice", 1.1), 0.2);
+    expect((await left(item)).left).toBe(5);
+    await send(await order([serving(item), serving(item)]));
+    expect((await left(item)).left).toBe(3);
+  });
+
+  it("refuses more servings than are left", async () => {
+    const item = await meal(await ingredient("Rice", 0.4), 0.2);
+    await expect(order([serving(item), serving(item), serving(item)])).rejects.toThrow(
+      "not_enough_stock",
+    );
+  });
+
+  it("counts dishes that share an ingredient together", async () => {
+    const rice = await ingredient("Rice", 0.3);
+    const a = await meal(rice, 0.2, "A");
+    const b = await meal(rice, 0.2, "B");
+    await expect(order([serving(a), serving(b)])).rejects.toThrow("not_enough_stock");
+  });
+
+  it("refuses to send what another order took first", async () => {
+    const rice = await ingredient("Rice", 0.2);
+    const item = await meal(rice, 0.2);
+    const first = await order([serving(item)]);
+    const second = await order([serving(item)]);
+    await send(first);
+    await expect(send(second)).rejects.toThrow("not_enough_stock");
+    expect(await onHand(rice)).toBe(0);
+    expect((await left(item)).left).toBe(0);
+  });
+
+  it("limits a bundle by its dishes", async () => {
+    const a = await meal(await ingredient("Rice", 1), 0.2, "A");
+    const b = await meal(await ingredient("Egg", 0.4), 0.2, "B");
+    const combo = await menuItem("AB", 100, {
+      combo: [
+        { size_id: a.size, quantity: 1 },
+        { size_id: b.size, quantity: 1 },
+      ],
+    });
+    expect((await left(combo)).left).toBe(2);
+  });
+
+  it("counts takeout packaging only for takeout", async () => {
+    const item = await menuItem("Meal", 100);
+    await recipe(item, [
+      { ingredient_id: await ingredient("Rice", 1), quantity: 0.2 },
+      { ingredient_id: await ingredient("Box", 2), quantity: 1, takeout_only: true },
+    ]);
+    const row = await left(item);
+    expect([row.left, row.leftTakeout]).toEqual([5, 2]);
+  });
+
+  it("shows no number without a recipe or counted stock", async () => {
+    const plain = await menuItem("Halo", 50);
+    const uncounted = await meal(await ingredient("Rice"), 0.2);
+    expect((await left(plain)).left).toBeNull();
+    expect((await left(uncounted)).left).toBeNull();
+  });
+
+  it("still lets an order be cut down after the stock is gone", async () => {
+    const item = await meal(await ingredient("Rice", 0.4), 0.2);
+    const lines = [serving(item), serving(item)];
+    const id = await order(lines);
+    await send(await order([serving(item)]));
+    await expect(order([], { id, remove: [lines[0]!.id] })).resolves.toBeDefined();
   });
 });

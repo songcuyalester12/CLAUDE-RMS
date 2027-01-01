@@ -122,6 +122,8 @@ const messages: Record<string, string> = {
   split_all: "Leave at least one dish on the first bill.",
   merge_type: "Only orders of the same kind can be merged.",
   sold_out: "A dish on this order is sold out.",
+  not_enough_stock:
+    "Not enough stock left for this order. Check the numbers on the menu and take some off.",
   table_range: "Enter 0 to 100 tables.",
   delivery_details: "Enter the customer's name, phone number and address.",
   qr_off: "Ordering from your phone is not available. Please ask our staff.",

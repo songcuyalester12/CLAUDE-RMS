@@ -32,6 +32,7 @@ import {
   type OrderType,
   type SellableSize,
 } from "./pos-service";
+import { servingsLeft } from "./stock-left";
 
 interface Added {
   id: string;
@@ -109,6 +110,11 @@ export function OrderScreen({
   const live = lines.filter((line) => !line.cancelled);
   const unsent = live.filter((line) => !line.sent);
   const subtotal = live.reduce((sum, line) => sum + line.price, 0);
+  const leftOf = (dish: SellableSize) => servingsLeft(dish, orderType, unsent);
+  // The dishes for this kind of order, with those that have run out marked.
+  const offered = (menu.data ?? []).filter((dish) =>
+    orderType === "dine_in" ? dish.dineIn : dish.takeout,
+  );
 
   /** Saves what is on the screen, taking off `remove`. */
   async function store(remove: string[] = []) {
@@ -146,6 +152,11 @@ export function OrderScreen({
   function addMore(count: number, sizeId: string, note: string | null, parentId: string | null) {
     const dish = menu.data?.find((item) => item.sizeId === sizeId);
     if (!dish || dish.soldOut) return setProblem("This dish is not on sale now.");
+    const left = leftOf(dish);
+    if (left !== null && count > left) {
+      return setProblem(left === 0 ? `No more ${dishName(dish)}.` : `Only ${left} more left.`);
+    }
+    setProblem(null);
     const more = Array.from({ length: count }, () => ({
       id: crypto.randomUUID(),
       dish,
@@ -193,9 +204,8 @@ export function OrderScreen({
     <div className="grid gap-4 lg:grid-cols-[1fr_24rem] lg:items-start">
       {isOpen ? (
         <MenuPicker
-          dishes={menu.data.filter((dish) =>
-            orderType === "dine_in" ? dish.dineIn : dish.takeout,
-          )}
+          dishes={offered}
+          leftOf={leftOf}
           onPick={(dish) => setAdded([...added, { id: crypto.randomUUID(), dish }])}
           {...((can("pos.pay") || can("pos.manage")) && {
             onSoldOut: (dish: SellableSize) =>
@@ -282,9 +292,10 @@ export function OrderScreen({
                         {!group.parentId && (
                           <ExtraDialog
                             name={group.name}
-                            dishes={menu.data.filter((dish) =>
-                              orderType === "dine_in" ? dish.dineIn : dish.takeout,
-                            )}
+                            dishes={offered.map((dish) => ({
+                              ...dish,
+                              soldOut: dish.soldOut || leftOf(dish) === 0,
+                            }))}
                             onPick={(dish) =>
                               setAdded((current) => [
                                 ...current,
