@@ -8,18 +8,9 @@ import { Button } from "@/components/ui/button";
 import { business } from "@/config/business";
 import { formatDateTime, manilaToday } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
+import { downloadCsv } from "./csv";
 import { reportQuery } from "./pos-service";
 import { reportCsv, shortOrOver, totals, type DailyReport } from "./report";
-
-function download(report: DailyReport, date: string) {
-  // The first character tells Excel the file is UTF-8, so ₱ and ñ read correctly.
-  const file = new Blob(["\uFEFF", reportCsv(report, date)], { type: "text/csv;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = `rrms-report-${date}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
-}
 
 /** One day's sales, cash and shifts. */
 export function DailyReportPanel({ branchId }: { branchId: string }) {
@@ -46,7 +37,11 @@ export function DailyReportPanel({ branchId }: { branchId: string }) {
             <Button variant="outline" className="h-11 bg-card" onClick={() => window.print()}>
               Print report
             </Button>
-            <Button variant="outline" className="h-11 bg-card" onClick={() => download(data, date)}>
+            <Button
+              variant="outline"
+              className="h-11 bg-card"
+              onClick={() => downloadCsv(`rrms-report-${date}.csv`, reportCsv(data, date))}
+            >
               Download for Excel
             </Button>
           </div>

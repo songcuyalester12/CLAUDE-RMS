@@ -141,6 +141,13 @@
       "when": 1798638146583,
       "tag": "0019_pos_shifts",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798638156583,
+      "tag": "0020_pos_export",
+      "breakpoints": true
     }
   ]
 }

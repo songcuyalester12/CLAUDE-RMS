@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 import { formatDateTime } from "@/lib/dates";
+import { toCsv } from "./csv";
 
 export const shiftSchema = z.object({
   id: z.string(),
@@ -72,13 +73,6 @@ export function totals(report: DailyReport): [string, number][] {
   ];
 }
 
-function cell(value: string | number): string {
-  if (typeof value === "number") return value.toFixed(2);
-  // Spreadsheets run text that starts like a formula, and staff type some of this text.
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
 export function reportCsv(report: DailyReport, date: string): string {
   const rows: (string | number)[][] = [
     ["Date", date],
@@ -114,5 +108,5 @@ export function reportCsv(report: DailyReport, date: string): string {
     ["Cancelled order", "Dishes", "Reason", "Refund"],
     ...report.cancellations.map((c) => [c.reference, c.items.join("; "), c.reason, c.refund]),
   ];
-  return rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  return toCsv(rows);
 }

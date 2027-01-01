@@ -119,6 +119,7 @@ const messages: Record<string, string> = {
   shift_closed: "This shift is already closed. Refresh the page.",
   shift_changed: "The drawer total changed while you were counting. Check it and try again.",
   cash_out_too_big: "That is more cash than the drawer should hold.",
+  date_range: "Choose a start date before the end date, no more than a year apart.",
   total_changed: "The order changed. Check the new total with the customer, then confirm again.",
   reverse_sale: "This stock was used by a sale. Cancel the dish in Point of Sale instead.",
   cancel_waiting: "A cancellation is waiting for the manager. Decide on it first.",

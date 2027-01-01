@@ -13,6 +13,7 @@ import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
 import { DailyReportPanel } from "./daily-report";
+import { SalesDownload } from "./sales-download";
 import { StaleNote } from "./stale-note";
 import { FloorSettings } from "./floor";
 import {
@@ -75,6 +76,7 @@ export function ManagerPage({ branchId }: { branchId: string }) {
     <div className="space-y-4">
       {overview.error && <StaleNote />}
       <DailyReportPanel branchId={branchId} />
+      <SalesDownload branchId={branchId} />
 
       <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
       <FloorSettings branchId={branchId} />

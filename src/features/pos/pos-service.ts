@@ -5,6 +5,7 @@ import { z } from "zod";
 import { call } from "@/lib/database";
 import { methods, type Method } from "./payments";
 import { reportSchema, shiftSchema } from "./report";
+import { salesSchema } from "./sales-export";
 
 const root = ["pos"] as const;
 /** Other devices change orders too, so the screens ask again on their own. */
@@ -399,3 +400,8 @@ export const closeShift = (input: {
     _seen_expected: input.seenExpected,
     _note: input.note,
   });
+
+export const readSales = async (input: { branchId: string; from: string; to: string }) =>
+  salesSchema.parse(
+    await call("pos_export", { _branch_id: input.branchId, _from: input.from, _to: input.to }),
+  );

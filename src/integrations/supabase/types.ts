@@ -3127,6 +3127,10 @@ export type Database = {
         Args: { _branch_id: string; _date: string }
         Returns: Json
       }
+      pos_export: {
+        Args: { _branch_id: string; _from: string; _to: string }
+        Returns: Json
+      }
       pos_setup: {
         Args: { _branch_id: string }
         Returns: Json
