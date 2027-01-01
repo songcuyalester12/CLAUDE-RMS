@@ -467,7 +467,11 @@ export function ItemForm({ item, onSaved }: { item?: MenuItem; onSaved: (id: str
                     type="file"
                     accept="image/*"
                     className="sr-only"
-                    onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+                    onChange={(event) => {
+                      setPhoto(event.target.files?.[0] ?? null);
+                      // Browsers ignore a repeated choice, so a removed photo could not be picked again.
+                      event.target.value = "";
+                    }}
                   />
                 </label>
               </Button>

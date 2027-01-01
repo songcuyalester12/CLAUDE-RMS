@@ -171,7 +171,10 @@ export function RecipeForm({ recipe, from, start }: RecipeFormProps) {
   const fitOutput = finish && outputFactor ? Math.round((finish / outputFactor) * 100) / 100 : null;
 
   const count = kind === "menu" ? Number(servings) : 0;
-  const perServing = cost.food !== null && ready.some((line) => !line.isPackaging) && count > 0 ? cost.food / count : null;
+  const perServing =
+    cost.food !== null && ready.some((line) => !line.isPackaging) && count > 0
+      ? cost.food / count
+      : null;
   const outputBase = made ? Number(output) * (unitFactor(made, outputUnit) ?? 0) : 0;
 
   function submit(send: boolean) {

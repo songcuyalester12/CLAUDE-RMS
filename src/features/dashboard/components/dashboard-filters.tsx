@@ -49,12 +49,7 @@ export function DashboardFilters({ data, onSearchChange }: DashboardFiltersProps
         </Select>
       </div>
 
-      <DateRangeFilter
-        range={range}
-        today={today}
-        earliestDay={earliestDay}
-        onChange={update}
-      />
+      <DateRangeFilter range={range} today={today} earliestDay={earliestDay} onChange={update} />
     </div>
   );
 }

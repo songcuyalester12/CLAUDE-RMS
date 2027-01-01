@@ -63,7 +63,9 @@ export async function menuPhotoUrls(paths: string[]): Promise<Record<string, str
   if (paths.length === 0) return {};
   const { data, error } = await supabase.storage.from("menu-images").createSignedUrls(paths, 3600);
   if (error) throw error;
-  return Object.fromEntries(data.flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl]] : []));
+  return Object.fromEntries(
+    data.flatMap((item) => (item.path && item.signedUrl ? [[item.path, item.signedUrl]] : [])),
+  );
 }
 
 /** A private address that works for ten minutes. */

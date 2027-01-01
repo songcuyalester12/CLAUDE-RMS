@@ -314,6 +314,21 @@ describe("purchase requests", () => {
     await expect(
       call("manager", "save_purchasing_rules", RESTAURANT, 10, 5, 2, []),
     ).rejects.toThrow("not_allowed");
+    const { rows } = await db.query<{ limits: string[] }>(
+      `select new_values -> 'approval_limits' as limits from public.audit_logs
+       where new_values ? 'approval_limits' order by id desc limit 1`,
+    );
+    expect(rows[0]!.limits).toEqual(["manager, purchase: ₱10,000.00"]);
+  });
+
+  it("never lets employees call a privileged function that builds its own SQL", async () => {
+    const { rows } = await db.query(
+      `select p.proname from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.prosecdef
+         and has_function_privilege('authenticated', p.oid, 'execute')
+         and p.prosrc ~* '\\mexecute\\M'`,
+    );
+    expect(rows).toEqual([]);
   });
 
   it("keeps drafts private and sends a form once", async () => {

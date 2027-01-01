@@ -36,12 +36,15 @@ export function BatchFormPage({ recipeId: startId }: { recipeId: string | undefi
   const branchId =
     places.find((branch) => branch.id === chosenBranch)?.id ??
     (places.length === 1 ? places[0]?.id : undefined);
-  const plan = useQuery({
+  const planResult = useQuery({
     ...planQuery(recipe?.id ?? "", branchId ?? ""),
     enabled: recipe !== undefined && branchId !== undefined,
     // The form copies these values when it opens.
     staleTime: 0,
   });
+  // Opens on fresh values, then stays open while they refresh, so nothing typed is lost.
+  const plan = planResult.isFetchedAfterMount ? planResult.data : undefined;
+  const failed = plan === null || (planResult.isError && plan === undefined);
   const restaurants = new Map(
     access.branches.map((branch) => [branch.restaurantId, branch.restaurantName]),
   );
@@ -90,18 +93,12 @@ export function BatchFormPage({ recipeId: startId }: { recipeId: string | undefi
               )}
             </div>
           </Panel>
-          {recipe && branchId && plan.isPending && (
+          {recipe && branchId && plan === undefined && !failed && (
             <p className="text-muted-foreground">Loading the recipe…</p>
           )}
-          {(plan.isError || plan.data === null) && (
-            <EmptyNote>This recipe did not load. Go back and try again.</EmptyNote>
-          )}
-          {branchId && plan.data && !plan.isFetching && (
-            <BatchForm
-              key={`${plan.data.recipeId}-${branchId}`}
-              plan={plan.data}
-              branchId={branchId}
-            />
+          {failed && <EmptyNote>This recipe did not load. Go back and try again.</EmptyNote>}
+          {branchId && plan && (
+            <BatchForm key={`${plan.recipeId}-${branchId}`} plan={plan} branchId={branchId} />
           )}
         </>
       )}
@@ -116,6 +113,12 @@ interface UsedDraft {
   locationId: string;
 }
 
+const startingDraft = (line: BatchPlan["lines"][number]): UsedDraft => ({
+  quantity: null,
+  unit: line.unit,
+  locationId: line.locationId ?? "",
+});
+
 function BatchForm({ plan, branchId }: { plan: BatchPlan; branchId: string }) {
   const navigate = useNavigate();
   const save = useRecordAction(recordBatch);
@@ -128,12 +131,7 @@ function BatchForm({ plan, branchId }: { plan: BatchPlan; branchId: string }) {
   const [expiryDate, setExpiryDate] = useState("");
   const [remarks, setRemarks] = useState("");
   const [used, setUsed] = useState<Record<string, UsedDraft>>(() =>
-    Object.fromEntries(
-      plan.lines.map((line) => [
-        line.ingredientId,
-        { quantity: null, unit: line.unit, locationId: line.locationId ?? "" },
-      ]),
-    ),
+    Object.fromEntries(plan.lines.map((line) => [line.ingredientId, startingDraft(line)])),
   );
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -144,20 +142,20 @@ function BatchForm({ plan, branchId }: { plan: BatchPlan; branchId: string }) {
   const allowed = (value: number, standard: number) =>
     Math.abs(value - standard) <= (standard * plan.tolerancePct) / 100 + 0.0001;
 
-  const lines = plan.lines.flatMap((line) => {
-    const draft = used[line.ingredientId];
-    if (!draft) return [];
+  const lines = plan.lines.map((line) => {
+    // A newly approved recipe version can add an ingredient while the form is open.
+    const draft = used[line.ingredientId] ?? startingDraft(line);
     const standard = line.baseQuantity * times;
     const quantity = draft.quantity ?? amount(line.quantity * times);
     const base = toBase(line, Number(quantity), draft.unit) ?? 0;
-    return [{ line, draft, quantity, base, standard, matches: allowed(base, standard) }];
+    return { line, draft, quantity, base, standard, matches: allowed(base, standard) };
   });
   const differs =
     (made !== null && !allowed(made, expected)) || lines.some((entry) => !entry.matches);
 
-  function change(ingredientId: string, next: Partial<UsedDraft>) {
-    const draft = used[ingredientId];
-    if (draft) setUsed({ ...used, [ingredientId]: { ...draft, ...next } });
+  function change(line: BatchPlan["lines"][number], next: Partial<UsedDraft>) {
+    const draft = used[line.ingredientId] ?? startingDraft(line);
+    setUsed({ ...used, [line.ingredientId]: { ...draft, ...next } });
   }
 
   function submit() {
@@ -293,19 +291,19 @@ function BatchForm({ plan, branchId }: { plan: BatchPlan; branchId: string }) {
                   {...decimal}
                   required
                   value={quantity}
-                  onChange={(event) => change(line.ingredientId, { quantity: event.target.value })}
+                  onChange={(event) => change(line, { quantity: event.target.value })}
                 />
                 <SelectField
                   label="Unit"
                   value={draft.unit}
-                  onChange={(next) => change(line.ingredientId, { unit: next })}
+                  onChange={(next) => change(line, { unit: next })}
                   options={unitOptions(line)}
                 />
                 <div className="col-span-2 sm:col-span-1">
                   <SelectField
                     label="Taken from"
                     value={draft.locationId}
-                    onChange={(next) => change(line.ingredientId, { locationId: next })}
+                    onChange={(next) => change(line, { locationId: next })}
                     options={locations}
                   />
                 </div>

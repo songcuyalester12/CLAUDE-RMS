@@ -123,11 +123,7 @@ export function DocumentFilters({
   }
   return (
     <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
-      <SearchBox
-        value={search.q ?? ""}
-        onChange={(q) => update({ q })}
-        placeholder={placeholder}
-      />
+      <SearchBox value={search.q ?? ""} onChange={(q) => update({ q })} placeholder={placeholder} />
       <FilterSelect
         label="Status"
         value={search.status ?? "all"}
