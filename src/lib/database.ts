@@ -92,6 +92,20 @@ const messages: Record<string, string> = {
   person_required: "Choose who served it.",
   ledger_is_permanent: "This record is final and cannot be changed.",
   duplicate_reference: "This reference number was already used for another payment.",
+  regular_price_low: "The regular price must be higher than the promo price.",
+  not_allowed_for_combo:
+    "A combo is already priced against its dishes, so it has no regular price.",
+  not_sellable: "This is not on sale right now. Check its price and availability.",
+  table_required: "Enter the table number.",
+  order_closed: "This order is closed. Refresh the page to see what changed.",
+  order_type_locked: "Dine-in or takeout cannot change once dishes are added.",
+  order_too_big: "This order is too long. Start another one.",
+  card_required: "Enter the name and ID number on the senior citizen or PWD card.",
+  one_discount: "A dish can only have one discount.",
+  cash_short: "The cash is less than the total.",
+  already_paid: "This order was already paid.",
+  cancel_waiting: "A cancellation is waiting for the manager. Decide on it first.",
+  prepared_required: "Say whether the food was already prepared.",
 };
 
 function toError(error: { code?: string; message: string; details?: string | null }): Error {
@@ -123,7 +137,7 @@ export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Ou
     mutationFn: run,
     onSettled: () =>
       Promise.all(
-        ["purchasing", "inventory", "kitchen", "audit-logs"].map((key) =>
+        ["purchasing", "inventory", "kitchen", "audit-logs", "pos"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

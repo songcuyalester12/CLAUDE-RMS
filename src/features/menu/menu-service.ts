@@ -44,6 +44,8 @@ const itemSchema = z.object({
       priceWaiting: z.boolean(),
       /** The approved price of each size. Null when it has none yet. */
       prices: z.record(z.string(), z.number().nullable()),
+      /** The regular price of each size on promo. Null when it is not a promo. */
+      regularPrices: z.record(z.string(), z.number().nullable()),
     }),
   ),
   addOnIds: z.array(z.string()),
@@ -106,6 +108,7 @@ const priceRequestSchema = z.object({
       size: z.string(),
       price: z.number(),
       previous: z.number().nullable(),
+      regularPrice: z.number().nullable(),
     }),
   ),
 });
@@ -183,7 +186,7 @@ export async function requestPrices(input: {
   itemId: string;
   branchId: string;
   reason: string;
-  prices: { sizeId: string; price: number }[];
+  prices: { sizeId: string; price: number; regularPrice: number | null }[];
 }) {
   return outcomeSchema.parse(
     await call("request_menu_prices", {
@@ -191,7 +194,11 @@ export async function requestPrices(input: {
       _menu_item_id: input.itemId,
       _branch_id: input.branchId,
       _reason: input.reason,
-      _prices: input.prices.map((line) => ({ size_id: line.sizeId, price: line.price })),
+      _prices: input.prices.map((line) => ({
+        size_id: line.sizeId,
+        price: line.price,
+        regular_price: line.regularPrice,
+      })),
     }),
   );
 }

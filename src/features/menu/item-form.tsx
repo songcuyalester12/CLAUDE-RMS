@@ -58,7 +58,7 @@ async function saveAll({
       itemId: item.id,
       branchId: price.branchId,
       reason: "First price",
-      prices: price.lines,
+      prices: price.lines.map((line) => ({ ...line, regularPrice: null })),
     });
   }
 }

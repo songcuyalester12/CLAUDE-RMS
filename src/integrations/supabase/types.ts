@@ -3063,6 +3063,50 @@ export type Database = {
         }
         Returns: undefined
       }
+      check_pos_warning: {
+        Args: { _id: number }
+        Returns: undefined
+      }
+      get_pos_order: {
+        Args: { _id: string }
+        Returns: Json
+      }
+      pay_pos_order: {
+        Args: { _cardholders: Json; _method: string; _order_id: string; _received: number; _reference: string }
+        Returns: Json
+      }
+      pos_manager_overview: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      pos_menu: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      pos_order_list: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      quote_pos_order: {
+        Args: { _cardholders: Json; _order_id: string }
+        Returns: Json
+      }
+      request_pos_cancel: {
+        Args: { _id: string; _line_ids: string[]; _order_id: string; _reason: string }
+        Returns: undefined
+      }
+      review_pos_cancel: {
+        Args: { _approve: boolean; _id: string; _note: string; _prepared: boolean }
+        Returns: undefined
+      }
+      save_pos_order: {
+        Args: { _branch_id: string; _id: string; _lines: Json; _order_type: string; _remove: string[]; _table_no: string }
+        Returns: Json
+      }
+      send_pos_order: {
+        Args: { _order_id: string }
+        Returns: Json
+      }
       request_menu_prices: {
         Args: {
           _branch_id: string
@@ -3441,6 +3485,7 @@ export type Database = {
         | "purchasing"
         | "inventory"
         | "kitchen"
+        | "waiter"
       approval_purpose: "purchase" | "payment"
       ingredient_category:
         | "meat"
@@ -3652,6 +3697,7 @@ export const Constants = {
         "purchasing",
         "inventory",
         "kitchen",
+        "waiter",
       ],
       approval_purpose: ["purchase", "payment"],
       ingredient_category: [

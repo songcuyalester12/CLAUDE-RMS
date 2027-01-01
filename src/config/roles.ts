@@ -6,6 +6,7 @@ export const roles = [
   { id: "purchasing", name: "Purchasing Officer" },
   { id: "inventory", name: "Inventory Custodian" },
   { id: "kitchen", name: "Kitchen Staff" },
+  { id: "waiter", name: "Waiter" },
 ] as const;
 
 export type RoleId = (typeof roles)[number]["id"];

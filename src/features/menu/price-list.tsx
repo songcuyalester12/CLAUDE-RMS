@@ -40,6 +40,8 @@ export function PriceList({
                   {line.previous === null
                     ? `First price ${pesoExact(line.price)}`
                     : `${pesoExact(line.previous)} to ${pesoExact(line.price)}`}
+                  {line.regularPrice !== null &&
+                    ` (promo, regular ${pesoExact(line.regularPrice)})`}
                 </li>
               ))}
             </ul>

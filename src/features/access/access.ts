@@ -75,7 +75,10 @@ export type Action =
   | "production.approve"
   | "portions.record"
   | "portions.void"
-  | "costing.view";
+  | "costing.view"
+  | "pos.order"
+  | "pos.pay"
+  | "pos.manage";
 
 /** "Ricardo's Cuisine", or "Ricardo's Cuisine, Main Branch" once a restaurant has several. */
 export function branchLabel(branch: AccessBranch, all: readonly AccessBranch[]): string {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { FormError, FormField } from "@/components/shared/form-field";
+import { SwitchField } from "@/components/shared/switch-field";
 import { TextAreaField } from "@/components/shared/text-area-field";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
@@ -36,6 +37,12 @@ export function PriceForm({
       }),
     ),
   );
+  const [regulars, setRegulars] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      item.sizes.map((size) => [size.id, String(place?.regularPrices[size.id] ?? "")]),
+    ),
+  );
+  const [promo, setPromo] = useState(() => Object.values(regulars).some(Boolean));
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -43,7 +50,11 @@ export function PriceForm({
     setProblem(null);
     const lines = item.sizes.flatMap((size) => {
       const price = Number(prices[size.id]);
-      return price > 0 && price !== place?.prices[size.id] ? [{ sizeId: size.id, price }] : [];
+      const regularPrice = promo ? Number(regulars[size.id]) || null : null;
+      const changed =
+        price !== place?.prices[size.id] ||
+        regularPrice !== (place?.regularPrices[size.id] ?? null);
+      return price > 0 && changed ? [{ sizeId: size.id, price, regularPrice }] : [];
     });
     if (lines.length === 0) return setProblem("Enter a new price first.");
     save
@@ -67,6 +78,9 @@ export function PriceForm({
         submit();
       }}
     >
+      {item.kind !== "combo" && (
+        <SwitchField label="Promo price" checked={promo} onChange={setPromo} />
+      )}
       {item.sizes.map((size) => {
         const cost = costs.find((row) => row.sizeId === size.id && row.branchId === branchId);
         const price = Number(prices[size.id]);
@@ -92,6 +106,19 @@ export function PriceForm({
               value={prices[size.id] ?? ""}
               onChange={(event) => setPrices({ ...prices, [size.id]: event.target.value })}
             />
+            {promo && item.kind !== "combo" && (
+              <FormField
+                label={
+                  item.sizes.length > 1 ? `Regular price, ${size.name} (₱)` : "Regular price (₱)"
+                }
+                type="number"
+                inputMode="decimal"
+                min={0.01}
+                step={0.01}
+                value={regulars[size.id] ?? ""}
+                onChange={(event) => setRegulars({ ...regulars, [size.id]: event.target.value })}
+              />
+            )}
             {result?.foodPct != null && result.contribution !== null && (
               <p className="text-sm text-muted-foreground">
                 Food cost{" "}
