@@ -23,7 +23,7 @@ An order is: open -> sent to kitchen -> paid, or cancelled. More dishes can be a
 
 ## Cancellations
 - Dishes not yet sent: removed freely.
-- Dishes already sent, paid or not: need a reason and a manager's or owner's approval. The person asking cannot approve it, except the owner.
+- Dishes already sent, paid or not: need a reason and a manager's or owner's approval, given from their own login. The order cannot be paid while a request is waiting. If rejected, the dishes stay on the order. The person asking cannot approve it, except the owner.
 - When approving, the manager says whether the food was already prepared. Not prepared: ingredients go back to stock. Prepared: they stay used.
 - A cancelled paid order records the money to be returned. Nothing is ever deleted; each step is in the audit log.
 
@@ -52,10 +52,8 @@ Delivery orders, split payment, other promo codes or discounts, working offline,
 - Roles and branches are enforced in the database. Pressing a button twice must not record twice.
 - Dates and "today" use Asia/Manila. Screens work on phones.
 - Each rule gets an automated test. Nothing is applied to the live database by this work.
+- The database will be the owner's own Supabase account, not Lovable. So new database changes are added as files in `drizzle/migrations`, and the "ask Lovable" rule in `AGENTS.md` is updated to say so.
+- Moving to Supabase is a separate task, done before first use: create the project, apply all database files in order, create the two private file stores (`purchase-documents`, `menu-images`), turn off public sign-up, put the new connection settings in `.env`, create the logins, and copy over any real data.
 
 ## Builder's choices
 Table layout, screen layout, order numbering (continuous, like other documents).
-
-## Open questions (draft, waiting for the owner)
-- Where the live database will be managed. AGENTS.md says not to edit `drizzle/` by hand and to ask Lovable instead.
-- Whether a manager approves cancellations from their own login (proposed) or on the cashier's device.
