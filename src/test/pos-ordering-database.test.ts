@@ -181,7 +181,11 @@ describe("customer QR ordering", () => {
       { size_id: meal, quantity, note: "Less salt" },
     ]);
   const waiting = () =>
-    call<{ id: string; tableNo: string; items: string[] }[]>("cashier", "pos_requests_list", BRUNCH);
+    call<{ id: string; tableNo: string; items: string[] }[]>(
+      "cashier",
+      "pos_requests_list",
+      BRUNCH,
+    );
 
   it("is off until a manager turns it on, and a wrong link shows nothing", async () => {
     await expect(ask(randomUUID())).rejects.toThrow("qr_off");

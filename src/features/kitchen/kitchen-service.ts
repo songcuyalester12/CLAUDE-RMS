@@ -12,7 +12,7 @@ const boardSchema = z.object({
     z.object({
       orderId: z.string(),
       reference: z.string(),
-      orderType: z.enum(["dine_in", "takeout"]),
+      orderType: z.enum(["dine_in", "takeout", "delivery"]),
       tableNo: z.string().nullable(),
       lines: z.array(
         z.object({
@@ -24,6 +24,8 @@ const boardSchema = z.object({
           cancelled: z.boolean(),
           cancelAsked: z.boolean(),
           parts: z.array(z.string()),
+          note: z.string().nullable(),
+          forDish: z.string().nullable(),
         }),
       ),
     }),

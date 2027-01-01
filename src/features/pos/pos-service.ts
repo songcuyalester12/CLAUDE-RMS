@@ -20,6 +20,8 @@ const menuSchema = z.array(
     regularPrice: z.number().nullable(),
     dineIn: z.boolean(),
     takeout: z.boolean(),
+    kind: z.enum(["dish", "add_on", "combo"]),
+    soldOut: z.boolean(),
   }),
 );
 export type SellableSize = z.infer<typeof menuSchema>[number];
@@ -28,7 +30,7 @@ export function dishName(dish: SellableSize): string {
   return dish.sizeName === "Regular" ? dish.name : `${dish.name} (${dish.sizeName})`;
 }
 
-const orderTypeSchema = z.enum(["dine_in", "takeout"]);
+const orderTypeSchema = z.enum(["dine_in", "takeout", "delivery"]);
 export type OrderType = z.infer<typeof orderTypeSchema>;
 const statusSchema = z.enum(["open", "paid", "cancelled"]);
 
@@ -43,6 +45,10 @@ const orderSchema = z.object({
   discount: z.number().nullable(),
   received: z.number().nullable(),
   method: z.enum([...methods, "mixed"]).nullable(),
+  customerName: z.string().nullable(),
+  customerPhone: z.string().nullable(),
+  deliveryAddress: z.string().nullable(),
+  rider: z.string().nullable(),
   serviceCharge: z.number(),
   managerDiscount: z.number(),
   managerReason: z.string().nullable(),
@@ -63,6 +69,8 @@ const orderSchema = z.object({
       sent: z.boolean(),
       cancelled: z.boolean(),
       ready: z.boolean(),
+      note: z.string().nullable(),
+      parentId: z.string().nullable(),
       amount: z.number().nullable(),
       applied: z.enum(["none", "promo", "statutory", "manager"]).nullable(),
     }),
@@ -76,6 +84,7 @@ const orderListSchema = z.array(
     reference: z.string(),
     orderType: orderTypeSchema,
     tableNo: z.string().nullable(),
+    customerName: z.string().nullable(),
     status: statusSchema,
     count: z.number(),
     unsent: z.number(),
@@ -197,7 +206,7 @@ export const saveOrder = (input: {
   branchId: string;
   orderType: OrderType;
   tableNo: string;
-  add: { id: string; sizeId: string }[];
+  add: { id: string; sizeId: string; note?: string | null; parentId?: string | null }[];
   remove: string[];
 }) =>
   call("save_pos_order", {
@@ -205,7 +214,12 @@ export const saveOrder = (input: {
     _branch_id: input.branchId,
     _order_type: input.orderType,
     _table_no: input.tableNo,
-    _lines: input.add.map((line) => ({ id: line.id, size_id: line.sizeId })),
+    _lines: input.add.map((line) => ({
+      id: line.id,
+      size_id: line.sizeId,
+      note: line.note ?? null,
+      parent_id: line.parentId ?? null,
+    })),
     _remove: input.remove,
   });
 
@@ -274,3 +288,68 @@ export const reviewCancel = (input: {
   });
 
 export const checkWarning = (id: number) => call("check_pos_warning", { _id: id });
+
+const setupSchema = z.object({ tableCount: z.number(), qrToken: z.string().nullable() });
+export const setupQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "setup", branchId],
+    queryFn: async () => setupSchema.parse(await call("pos_setup", { _branch_id: branchId })),
+    refetchInterval: live,
+  });
+
+const requestsSchema = z.array(
+  z.object({ id: z.string(), tableNo: z.string(), at: z.string(), items: z.array(z.string()) }),
+);
+export const requestsQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "requests", branchId],
+    queryFn: async () =>
+      requestsSchema.parse(await call("pos_requests_list", { _branch_id: branchId })),
+    refetchInterval: live,
+  });
+
+export const acceptRequest = async (id: string) =>
+  z.string().parse(await call("accept_pos_request", { _id: id }));
+export const rejectRequest = (id: string) => call("reject_pos_request", { _id: id });
+
+export const mergeOrders = (input: { from: string; into: string }) =>
+  call("merge_pos_orders", { _from: input.from, _into: input.into });
+
+export const setSoldOut = (input: { branchId: string; sizeId: string; soldOut: boolean }) =>
+  call("set_pos_sold_out", {
+    _branch_id: input.branchId,
+    _size_id: input.sizeId,
+    _sold_out: input.soldOut,
+  });
+
+export const setTableCount = (input: { branchId: string; count: number }) =>
+  call("set_pos_table_count", { _branch_id: input.branchId, _count: input.count });
+
+export const setQr = (input: { branchId: string; on: boolean }) =>
+  call("set_pos_qr", { _branch_id: input.branchId, _on: input.on });
+
+export interface Delivery {
+  name: string;
+  phone: string;
+  address: string;
+  rider: string;
+}
+export const setDelivery = (input: Delivery & { id: string }) =>
+  call("set_pos_delivery", {
+    _order_id: input.id,
+    _name: input.name,
+    _phone: input.phone,
+    _address: input.address,
+    _rider: input.rider,
+  });
+
+/** "Table 4", "Takeout" or "Delivery: Ana", for lists and headings. */
+export function orderPlace(order: {
+  orderType: OrderType;
+  tableNo: string | null;
+  customerName?: string | null;
+}): string {
+  if (order.orderType === "dine_in") return `Table ${order.tableNo}`;
+  if (order.orderType === "takeout") return "Takeout";
+  return order.customerName ? `Delivery: ${order.customerName}` : "Delivery";
+}

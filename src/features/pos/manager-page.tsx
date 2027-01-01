@@ -13,6 +13,7 @@ import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
 import { StaleNote } from "./stale-note";
+import { FloorSettings } from "./floor";
 import {
   checkWarning,
   overviewQuery,
@@ -92,6 +93,7 @@ export function ManagerPage({ branchId }: { branchId: string }) {
       </Panel>
 
       <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
+      <FloorSettings branchId={branchId} />
 
       <Panel title="Cancellations and refunds waiting">
         {waiting.length === 0 && <p className="text-muted-foreground">Nothing is waiting.</p>}

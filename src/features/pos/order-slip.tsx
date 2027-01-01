@@ -6,7 +6,7 @@ import { business } from "@/config/business";
 import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
 import { methodName } from "./payments";
-import type { Order } from "./pos-service";
+import { orderPlace, type Order } from "./pos-service";
 
 const applied = {
   promo: "promo price",
@@ -30,15 +30,21 @@ export function OrderSlip({ order }: { order: Order }) {
             <strong>{business.shortName}</strong>
           </p>
           <p>
-            {order.reference},{" "}
-            {order.orderType === "dine_in" ? `table ${order.tableNo}` : "takeout"}
+            {order.reference}, {orderPlace(order)}
           </p>
+          {order.orderType === "delivery" && (
+            <p>
+              {order.customerPhone}, {order.deliveryAddress}
+              {order.rider && ` (rider: ${order.rider})`}
+            </p>
+          )}
           {order.paidAt && <p>{formatDateTime(order.paidAt)}</p>}
           <hr />
           {lines.map((line) => (
             <Fragment key={line.id}>
               <p>
                 1 × {line.name} {pesoExact(line.amount ?? line.price)}
+                {line.note && ` [${line.note}]`}
                 {line.applied && line.applied !== "none" && ` (${applied[line.applied]})`}
               </p>
             </Fragment>

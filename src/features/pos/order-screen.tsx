@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 import { CancelDialog } from "./cancel-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { SplitDialog } from "./split-dialog";
+import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dialogs";
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
 import { StaleNote } from "./stale-note";
@@ -22,11 +23,22 @@ import {
   orderQuery,
   ordersQuery,
   posMenuQuery,
+  orderPlace,
   saveOrder,
   sendOrder,
+  setDelivery,
+  setSoldOut,
+  type Delivery,
   type OrderType,
   type SellableSize,
 } from "./pos-service";
+
+interface Added {
+  id: string;
+  dish: SellableSize;
+  note?: string | null;
+  parentId?: string | null;
+}
 
 /** One order: pick dishes, send them to the kitchen, take payment. */
 export function OrderScreen({
@@ -34,6 +46,7 @@ export function OrderScreen({
   branchId,
   onUnsaved,
   onOpen,
+  startTable,
 }: {
   id: string;
   branchId: string;
@@ -41,6 +54,8 @@ export function OrderScreen({
   onUnsaved: (unsaved: boolean) => void;
   /** Shows another order. */
   onOpen: (id: string) => void;
+  /** Filled in when the order was started from the table map. */
+  startTable?: string | undefined;
 }) {
   const { can } = useAccess();
   const menu = useQuery(posMenuQuery(branchId));
@@ -51,9 +66,13 @@ export function OrderScreen({
   const order = useQuery({ ...orderQuery(id), enabled: exists });
   const save = useRecordAction(saveOrder);
   const send = useRecordAction(sendOrder);
-  const [added, setAdded] = useState<{ id: string; dish: SellableSize }[]>([]);
+  const deliver = useRecordAction(setDelivery);
+  const soldOut = useRecordAction(setSoldOut);
+  const [added, setAdded] = useState<Added[]>([]);
+  // Null until typed, so that what is saved keeps showing.
+  const [delivery, setDeliveryFields] = useState<Delivery | null>(null);
   const [type, setType] = useState<OrderType>("dine_in");
-  const [table, setTable] = useState<string | null>(null);
+  const [table, setTable] = useState<string | null>(startTable ?? null);
   const [paying, setPaying] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -63,7 +82,13 @@ export function OrderScreen({
   const orderType = data?.orderType ?? type;
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
-  const busy = save.isPending || send.isPending;
+  const busy = save.isPending || send.isPending || deliver.isPending;
+  const details: Delivery = delivery ?? {
+    name: data?.customerName ?? "",
+    phone: data?.customerPhone ?? "",
+    address: data?.deliveryAddress ?? "",
+    rider: data?.rider ?? "",
+  };
 
   const lines: Serving[] = [
     ...(data?.lines ?? []),
@@ -77,6 +102,8 @@ export function OrderScreen({
         regularPrice: entry.dish.regularPrice,
         sent: false,
         cancelled: false,
+        note: entry.note ?? null,
+        parentId: entry.parentId ?? null,
       })),
   ];
   const live = lines.filter((line) => !line.cancelled);
@@ -87,9 +114,18 @@ export function OrderScreen({
   async function store(remove: string[] = []) {
     const add = added
       .filter((entry) => !remove.includes(entry.id))
-      .map((entry) => ({ id: entry.id, sizeId: entry.dish.sizeId }));
+      .map((entry) => ({
+        id: entry.id,
+        sizeId: entry.dish.sizeId,
+        note: entry.note ?? null,
+        parentId: entry.parentId ?? null,
+      }));
     await save.mutateAsync({ id, branchId, orderType, tableNo, add, remove });
     setSaved(true);
+    if (orderType === "delivery" && delivery) {
+      await deliver.mutateAsync({ id, ...delivery });
+      setDeliveryFields(null);
+    }
     setAdded((current) =>
       current.filter(
         (entry) => !add.some((line) => line.id === entry.id) && !remove.includes(entry.id),
@@ -106,10 +142,37 @@ export function OrderScreen({
     }
   }
 
+  /** One more of the same, with the same note. */
+  function oneMore(sizeId: string, note: string | null, parentId: string | null) {
+    const dish = menu.data?.find((item) => item.sizeId === sizeId);
+    if (!dish || dish.soldOut) return setProblem("This dish is not on sale now.");
+    setAdded((current) => [...current, { id: crypto.randomUUID(), dish, note, parentId }]);
+  }
+
+  /** Writes a note on unsent servings, whether or not they are saved yet. */
+  function writeNote(ids: readonly string[], note: string) {
+    setAdded((current) =>
+      current.map((entry) => (ids.includes(entry.id) ? { ...entry, note } : entry)),
+    );
+    const stored = (data?.lines ?? []).filter((line) => ids.includes(line.id));
+    if (stored.length > 0) {
+      void run(() =>
+        save.mutateAsync({
+          id,
+          branchId,
+          orderType,
+          tableNo,
+          add: stored.map((line) => ({ id: line.id, sizeId: line.sizeId, note })),
+          remove: [],
+        }),
+      );
+    }
+  }
+
   function takeOff(lineId: string) {
     // A dish that was never saved only has to leave the screen.
     if (added.some((entry) => entry.id === lineId)) {
-      setAdded(added.filter((entry) => entry.id !== lineId));
+      setAdded(added.filter((entry) => entry.id !== lineId && entry.parentId !== lineId));
     } else {
       void run(() => store([lineId]));
     }
@@ -128,6 +191,16 @@ export function OrderScreen({
             orderType === "dine_in" ? dish.dineIn : dish.takeout,
           )}
           onPick={(dish) => setAdded([...added, { id: crypto.randomUUID(), dish }])}
+          {...((can("pos.pay") || can("pos.manage")) && {
+            onSoldOut: (dish: SellableSize) =>
+              void run(async () => {
+                await soldOut.mutateAsync({
+                  branchId,
+                  sizeId: dish.sizeId,
+                  soldOut: !dish.soldOut,
+                });
+              }),
+          })}
         />
       ) : (
         <EmptyNote>This order is {data.status}.</EmptyNote>
@@ -136,7 +209,7 @@ export function OrderScreen({
       <Panel title={data ? data.reference : "New order"}>
         <div className="space-y-3">
           <div className="flex gap-2">
-            {(["dine_in", "takeout"] as const).map((option) => (
+            {(["dine_in", "takeout", "delivery"] as const).map((option) => (
               <Button
                 key={option}
                 variant={orderType === option ? "default" : "outline"}
@@ -145,7 +218,7 @@ export function OrderScreen({
                 disabled={!isOpen || lines.length > 0}
                 onClick={() => setType(option)}
               >
-                {option === "dine_in" ? "Dine-in" : "Takeout"}
+                {option === "dine_in" ? "Dine-in" : option === "takeout" ? "Takeout" : "Delivery"}
               </Button>
             ))}
           </div>
@@ -159,10 +232,17 @@ export function OrderScreen({
             />
           )}
 
+          {orderType === "delivery" && (
+            <DeliveryFields value={details} disabled={!isOpen} onChange={setDeliveryFields} />
+          )}
+
           {lines.length === 0 && <p className="text-muted-foreground">No dishes yet.</p>}
           <ul className="divide-y">
             {groupLines(lines).map((group) => (
-              <li key={group.ids[0]} className="flex items-center justify-between gap-2 py-2">
+              <li
+                key={group.ids[0]}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
                 <span className={group.cancelled ? "line-through opacity-60" : ""}>
                   <span className="font-medium">
                     {group.ids.length} × {group.name}
@@ -177,17 +257,59 @@ export function OrderScreen({
                           ? ", sent to kitchen"
                           : ""}
                   </span>
+                  {group.parentId && (
+                    <span className="block text-sm text-muted-foreground">
+                      Extra for {lines.find((line) => line.id === group.parentId)?.name}
+                    </span>
+                  )}
+                  {group.note && <span className="block text-sm font-medium">{group.note}</span>}
                 </span>
-                {!group.sent && !group.cancelled && isOpen && (
-                  <Button
-                    variant="outline"
-                    className="h-11 bg-card"
-                    disabled={busy}
-                    aria-label={`Remove one ${group.name}`}
-                    onClick={() => takeOff(group.ids[group.ids.length - 1]!)}
-                  >
-                    −1
-                  </Button>
+                {!group.cancelled && isOpen && (
+                  <span className="flex flex-wrap gap-1">
+                    {!group.sent && (
+                      <>
+                        <NoteDialog
+                          name={group.name}
+                          note={group.note ?? ""}
+                          onSave={(note) => writeNote(group.ids, note)}
+                        />
+                        {!group.parentId && (
+                          <ExtraDialog
+                            name={group.name}
+                            dishes={menu.data.filter((dish) =>
+                              orderType === "dine_in" ? dish.dineIn : dish.takeout,
+                            )}
+                            onPick={(dish) =>
+                              setAdded((current) => [
+                                ...current,
+                                { id: crypto.randomUUID(), dish, parentId: group.ids[0]! },
+                              ])
+                            }
+                          />
+                        )}
+                        <Button
+                          variant="outline"
+                          className="h-11 bg-card"
+                          disabled={busy}
+                          aria-label={`Remove one ${group.name}`}
+                          onClick={() => takeOff(group.ids[group.ids.length - 1]!)}
+                        >
+                          −1
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="outline"
+                      className="h-11 bg-card"
+                      disabled={busy}
+                      aria-label={`Add one ${group.name}`}
+                      onClick={() =>
+                        oneMore(group.sizeId, group.note ?? null, group.parentId ?? null)
+                      }
+                    >
+                      +1
+                    </Button>
+                  </span>
                 )}
               </li>
             ))}
@@ -232,7 +354,11 @@ export function OrderScreen({
               <Button
                 variant="outline"
                 className="h-11 bg-card"
-                disabled={busy || (added.length === 0 && table === null) || live.length === 0}
+                disabled={
+                  busy ||
+                  (added.length === 0 && table === null && delivery === null) ||
+                  live.length === 0
+                }
                 onClick={() =>
                   void run(async () => {
                     await store();
@@ -271,6 +397,22 @@ export function OrderScreen({
                 },
                 open: onOpen,
               }}
+            />
+          )}
+          {data && data.status === "open" && (
+            <MergeDialog
+              order={data}
+              others={(list.data ?? [])
+                .filter(
+                  (other) =>
+                    other.id !== id && other.status === "open" && other.orderType === orderType,
+                )
+                .map((other) => ({
+                  id: other.id,
+                  label: `${orderPlace(other)}, ${other.reference}`,
+                }))}
+              disabled={busy || added.length > 0 || data.cancelWaiting}
+              onMerged={onOpen}
             />
           )}
           {data && data.status === "open" && can("pos.manage") && (

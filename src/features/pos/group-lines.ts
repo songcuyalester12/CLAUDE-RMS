@@ -9,6 +9,9 @@ export interface Serving {
   cancelled: boolean;
   /** The kitchen marked it ready. */
   ready?: boolean;
+  note?: string | null;
+  /** The serving this one is an extra for. */
+  parentId?: string | null;
 }
 
 export interface ServingGroup extends Omit<Serving, "id"> {
@@ -26,6 +29,8 @@ export function groupLines(lines: readonly Serving[]): ServingGroup[] {
       line.sent,
       line.cancelled,
       line.ready ?? false,
+      line.note ?? "",
+      line.parentId ?? "",
     ].join("|");
     const group = groups.get(key);
     if (group) group.ids.push(id);

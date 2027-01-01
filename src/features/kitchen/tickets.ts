@@ -9,12 +9,15 @@ export interface KitchenLine {
   cancelAsked: boolean;
   /** The dishes inside a bundle. */
   parts: string[];
+  note?: string | null;
+  /** The dish this extra goes with. */
+  forDish?: string | null;
 }
 
 export interface Ticket {
   orderId: string;
   reference: string;
-  orderType: "dine_in" | "takeout";
+  orderType: "dine_in" | "takeout" | "delivery";
   tableNo: string | null;
   lines: KitchenLine[];
 }

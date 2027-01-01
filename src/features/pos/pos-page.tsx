@@ -11,9 +11,10 @@ import { useAccess } from "@/features/access/access-context";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
-import { ordersQuery, overviewQuery } from "./pos-service";
+import { RequestList, TableMap } from "./floor";
+import { orderPlace, ordersQuery, overviewQuery, requestsQuery, setupQuery } from "./pos-service";
 
-type View = "order" | "list" | "manager";
+type View = "order" | "list" | "tables" | "requests" | "manager";
 
 export function PosPage() {
   const { access, can } = useAccess();
@@ -28,6 +29,10 @@ export function PosPage() {
     enabled: branchId !== "" && can("pos.manage"),
   });
 
+  const setup = useQuery({ ...setupQuery(branchId), enabled: branchId !== "" });
+  const requests = useQuery({ ...requestsQuery(branchId), enabled: branchId !== "" });
+  const [startTable, setStartTable] = useState<string | undefined>(undefined);
+
   // Dishes picked but not saved would be lost by opening another order, so ask first.
   const [unsaved, setUnsaved] = useState(false);
   const [waitingFor, setWaitingFor] = useState<(() => void) | null>(null);
@@ -38,6 +43,10 @@ export function PosPage() {
   const tabs: { id: View; label: string }[] = [
     { id: "order", label: "Order" },
     { id: "list", label: `Orders (${open.length}${ready ? `, ${ready} ready` : ""})` },
+    ...(setup.data?.tableCount ? [{ id: "tables" as const, label: "Tables" }] : []),
+    ...(requests.data?.length
+      ? [{ id: "requests" as const, label: `Customer orders (${requests.data.length})` }]
+      : []),
     ...(can("pos.manage")
       ? [
           {
@@ -53,9 +62,10 @@ export function PosPage() {
     else action();
   }
 
-  function show(id: string) {
+  function show(id: string, table?: string) {
     if (id === orderId) return setView("order");
     leave(() => {
+      setStartTable(table);
       setOrderId(id);
       setView("order");
     });
@@ -108,6 +118,7 @@ export function PosPage() {
           branchId={branchId}
           onUnsaved={setUnsaved}
           onOpen={show}
+          startTable={startTable}
         />
       </div>
       {view === "list" &&
@@ -125,9 +136,7 @@ export function PosPage() {
                   onClick={() => show(order.id)}
                 >
                   <span>
-                    <span className="font-medium">
-                      {order.orderType === "dine_in" ? `Table ${order.tableNo}` : "Takeout"}
-                    </span>
+                    <span className="font-medium">{orderPlace(order)}</span>
                     <span className="block text-sm text-muted-foreground">
                       {order.reference}, {order.count} {order.count === 1 ? "dish" : "dishes"}
                       {order.unsent > 0 && `, ${order.unsent} not yet sent`}
@@ -142,6 +151,15 @@ export function PosPage() {
             ))}
           </ul>
         ))}
+      {view === "tables" && (
+        <TableMap
+          count={setup.data?.tableCount ?? 0}
+          orders={open}
+          onOpen={show}
+          onNew={(table) => show(crypto.randomUUID(), table)}
+        />
+      )}
+      {view === "requests" && <RequestList requests={requests.data ?? []} onAccepted={show} />}
       {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
       <ConfirmDiscard
         unsaved={unsaved}

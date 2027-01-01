@@ -31,6 +31,7 @@ import { Route as AuthenticatedStockReceivingRouteImport } from './routes/_authe
 import { Route as AuthenticatedStockTransfersRouteImport } from './routes/_authenticated/stock-transfers'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedWastageRouteImport } from './routes/_authenticated/wastage'
+import { Route as OrderTokenRouteImport } from './routes/order.$token'
 import { Route as AuthenticatedFoodCostingIndexRouteImport } from './routes/_authenticated/food-costing.index'
 import { Route as AuthenticatedFoodCostingItemsRouteImport } from './routes/_authenticated/food-costing.items'
 import { Route as AuthenticatedInventoryIndexRouteImport } from './routes/_authenticated/inventory.index'
@@ -190,6 +191,11 @@ const AuthenticatedWastageRoute = AuthenticatedWastageRouteImport.update({
   id: '/wastage',
   path: '/wastage',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const OrderTokenRoute = OrderTokenRouteImport.update({
+  id: '/order/$token',
+  path: '/order/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedFoodCostingIndexRoute =
   AuthenticatedFoodCostingIndexRouteImport.update({
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
   '/wastage': typeof AuthenticatedWastageRoute
+  '/order/$token': typeof OrderTokenRoute
   '/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
   '/inventory/approvals': typeof AuthenticatedInventoryApprovalsRoute
   '/inventory/ingredients': typeof AuthenticatedInventoryIngredientsRoute
@@ -509,6 +516,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/wastage': typeof AuthenticatedWastageRoute
+  '/order/$token': typeof OrderTokenRoute
   '/': typeof AuthenticatedIndexRoute
   '/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
   '/inventory/approvals': typeof AuthenticatedInventoryApprovalsRoute
@@ -574,6 +582,7 @@ export interface FileRoutesById {
   '/_authenticated/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
   '/_authenticated/wastage': typeof AuthenticatedWastageRoute
+  '/order/$token': typeof OrderTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
   '/_authenticated/inventory/approvals': typeof AuthenticatedInventoryApprovalsRoute
@@ -640,6 +649,7 @@ export interface FileRouteTypes {
     | '/stock-transfers'
     | '/suppliers'
     | '/wastage'
+    | '/order/$token'
     | '/food-costing/items'
     | '/inventory/approvals'
     | '/inventory/ingredients'
@@ -695,6 +705,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/stock-transfers'
     | '/wastage'
+    | '/order/$token'
     | '/'
     | '/food-costing/items'
     | '/inventory/approvals'
@@ -759,6 +770,7 @@ export interface FileRouteTypes {
     | '/_authenticated/stock-transfers'
     | '/_authenticated/suppliers'
     | '/_authenticated/wastage'
+    | '/order/$token'
     | '/_authenticated/'
     | '/_authenticated/food-costing/items'
     | '/_authenticated/inventory/approvals'
@@ -806,6 +818,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  OrderTokenRoute: typeof OrderTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -963,6 +976,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/wastage'
       preLoaderRoute: typeof AuthenticatedWastageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/order/$token': {
+      id: '/order/$token'
+      path: '/order/$token'
+      fullPath: '/order/$token'
+      preLoaderRoute: typeof OrderTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/food-costing/': {
       id: '/_authenticated/food-costing/'
@@ -1494,6 +1514,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  OrderTokenRoute: OrderTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -3087,6 +3087,50 @@ export type Database = {
         Args: { _line_ids: string[]; _new_id: string; _order_id: string }
         Returns: string
       }
+      accept_pos_request: {
+        Args: { _id: string }
+        Returns: string
+      }
+      reject_pos_request: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      pos_requests_list: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      merge_pos_orders: {
+        Args: { _from: string; _into: string }
+        Returns: undefined
+      }
+      set_pos_sold_out: {
+        Args: { _branch_id: string; _size_id: string; _sold_out: boolean }
+        Returns: boolean
+      }
+      pos_setup: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      set_pos_table_count: {
+        Args: { _branch_id: string; _count: number }
+        Returns: undefined
+      }
+      set_pos_delivery: {
+        Args: { _address: string; _name: string; _order_id: string; _phone: string; _rider: string }
+        Returns: undefined
+      }
+      set_pos_qr: {
+        Args: { _branch_id: string; _on: boolean }
+        Returns: string
+      }
+      public_menu: {
+        Args: { _token: string }
+        Returns: Json
+      }
+      public_order: {
+        Args: { _id: string; _lines: Json; _table_no: string; _token: string }
+        Returns: undefined
+      }
       pay_pos_order: {
         Args: { _cardholders: Json; _expected_total: number; _method: string; _order_id: string; _received: number; _reference: string }
         Returns: Json

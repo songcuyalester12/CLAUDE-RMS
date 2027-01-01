@@ -24,8 +24,12 @@ const stations: { id: Station; label: string }[] = [
   { id: "drinks", label: "Drinks" },
 ];
 
-const place = (order: { tableNo: string | null }) =>
-  order.tableNo ? `Table ${order.tableNo}` : "Takeout";
+const place = (order: { tableNo: string | null; orderType?: string }) =>
+  order.orderType === "delivery"
+    ? "Delivery"
+    : order.tableNo
+      ? `Table ${order.tableNo}`
+      : "Takeout";
 
 export function KitchenPage() {
   const { access, can } = useAccess();
@@ -176,6 +180,10 @@ function TicketCard({
               >
                 {line.name}
               </span>
+              {line.forDish && (
+                <span className="block text-sm text-muted-foreground">With {line.forDish}</span>
+              )}
+              {line.note && <span className="block text-base font-semibold">{line.note}</span>}
               {line.parts.length > 0 && (
                 <span className="block text-sm text-muted-foreground">{line.parts.join(", ")}</span>
               )}

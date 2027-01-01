@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { EmptyNote } from "@/components/shared/page-intro";
 import { SearchBox } from "@/components/shared/search-box";
+import { Button } from "@/components/ui/button";
 import { pesoExact } from "@/lib/format";
 import { dishName, type SellableSize } from "./pos-service";
 
@@ -9,10 +10,14 @@ import { dishName, type SellableSize } from "./pos-service";
 export function MenuPicker({
   dishes,
   onPick,
+  onSoldOut,
 }: {
   dishes: readonly SellableSize[];
   onPick: (dish: SellableSize) => void;
+  /** Only for staff who may mark a dish sold out. */
+  onSoldOut?: (dish: SellableSize) => void;
 }) {
+  const [marking, setMarking] = useState(false);
   const [search, setSearch] = useState("");
   const shown = dishes.filter((dish) =>
     dishName(dish).toLowerCase().includes(search.trim().toLowerCase()),
@@ -29,6 +34,21 @@ export function MenuPicker({
   return (
     <div className="min-w-0 space-y-4">
       <SearchBox placeholder="Dish name" value={search} onChange={setSearch} />
+      {onSoldOut && (
+        <Button
+          variant={marking ? "default" : "outline"}
+          className="h-11"
+          aria-pressed={marking}
+          onClick={() => setMarking(!marking)}
+        >
+          {marking ? "Done marking" : "Mark sold out"}
+        </Button>
+      )}
+      {marking && (
+        <p className="text-sm font-medium text-warning">
+          Tap a dish to mark it sold out, or to put it back.
+        </p>
+      )}
       {categories.map((category) => (
         <section key={category} className="space-y-2">
           <h2 className="font-semibold">{category}</h2>
@@ -40,9 +60,13 @@ export function MenuPicker({
                   key={dish.sizeId}
                   type="button"
                   className="min-h-16 rounded-lg border bg-card p-3 text-left hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
-                  onClick={() => onPick(dish)}
+                  disabled={dish.soldOut && !marking}
+                  onClick={() => (marking ? onSoldOut?.(dish) : onPick(dish))}
                 >
                   <span className="block font-medium">{dishName(dish)}</span>
+                  {dish.soldOut && (
+                    <span className="block text-sm font-semibold text-destructive">Sold out</span>
+                  )}
                   <span className="text-sm text-muted-foreground">
                     {pesoExact(dish.price)}
                     {dish.regularPrice !== null && dish.regularPrice > dish.price && (
