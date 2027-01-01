@@ -57,6 +57,8 @@ export function issueText(issue: DeliveryIssue): string {
         : `${item}: the price differs from the order.`;
     case "same_person":
       return "The same person ordered and received it.";
+    case "tax":
+      return "VAT was entered differently from the order.";
     case "no_photo":
       return "There is no photo of the invoice or delivery receipt.";
   }

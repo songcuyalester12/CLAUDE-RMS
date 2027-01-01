@@ -226,6 +226,39 @@ describe("units and costs", () => {
   });
 });
 
+describe("values that are not numbers", () => {
+  it("refuses a NaN cost, so the average cost stays as it was", async () => {
+    await open(5, "kg", 50);
+    await expect(
+      as("manager", "select public.set_ingredient_cost($1, $2, $3, 'NaN', 'kg', 'Oops')", [
+        randomUUID(),
+        BRUNCH,
+        rice,
+      ]),
+    ).rejects.toThrow("_is_number");
+    expect((await overview("owner")).averageCost).toBe(50);
+  });
+
+  it("refuses a NaN quantity before it can be approved", async () => {
+    await open(5, "kg", 50);
+    await expect(request("custodian", { quantity: Number.NaN })).rejects.toThrow("_is_number");
+    expect((await overview("owner")).amounts?.current).toBe(5);
+  });
+
+  it("guards every numeric column, including ones filled by other modules", async () => {
+    const unguarded = await rows<{ column: string }>(`
+      select c.table_name || '.' || c.column_name as "column"
+      from information_schema.columns c
+      join information_schema.tables t using (table_schema, table_name)
+      where c.table_schema = 'public' and c.data_type = 'numeric' and t.table_type = 'BASE TABLE'
+        and not exists (select 1 from pg_constraint k
+          where k.conrelid = format('public.%I', c.table_name)::regclass
+            and k.conname = c.table_name || '_' || c.column_name || '_is_number')
+    `);
+    expect(unguarded).toEqual([]);
+  });
+});
+
 describe("the ledger", () => {
   it("never posts the same thing twice", async () => {
     await open(10, "kg", 40);

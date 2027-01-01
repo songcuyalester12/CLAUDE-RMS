@@ -50,6 +50,20 @@
       "when": 1798638006583,
       "tag": "0006_recipes_menu_portions_food_costing",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798638007583,
+      "tag": "0007_numbers_must_be_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798638008583,
+      "tag": "0008_receipt_vat_needs_approval",
+      "breakpoints": true
     }
   ]
 }

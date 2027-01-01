@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { PGlite } from "@electric-sql/pglite";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { BRUNCH, createTestDatabase, people, RESTAURANT, runAs, type Person } from "./database";
 
@@ -852,5 +852,28 @@ describe("the record", () => {
       "owner paid supplier_payment",
       "owner reversed supplier_payment",
     ]);
+  });
+});
+
+describe("VAT on a delivery", () => {
+  const registration = (value: string) =>
+    db.query(
+      "update public.restaurant_settings set tax_registration = $1 where restaurant_id = $2",
+      [value, RESTAURANT],
+    );
+  beforeEach(() => registration("vat"));
+  afterAll(() => registration("non-vat"));
+
+  it("waits for approval when VAT is added to an order that had none", async () => {
+    const id = await openOrder([riceLine()]);
+    const receipt = await receive("custodian", id, [{ delivered: 4 }], { tax: "added" });
+    expect(receipt.status).toBe("pending");
+    expect(await issues(receipt.id)).toContain("tax");
+  });
+
+  it("posts at once when the VAT choice matches the order", async () => {
+    const id = await openOrder([riceLine()], { tax: "included" });
+    const receipt = await receive("custodian", id, [{ delivered: 4 }], { tax: "included" });
+    expect(receipt.status).toBe("posted");
   });
 });

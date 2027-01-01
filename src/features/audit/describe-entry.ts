@@ -176,6 +176,7 @@ const issueNames: Record<string, string> = {
   price: "Different price",
   same_person: "Ordered and received by one person",
   no_photo: "No photo",
+  tax: "VAT differs from the order",
 };
 
 /** Turns "manager, purchase: ₱10,000.00" into words the owner uses. */

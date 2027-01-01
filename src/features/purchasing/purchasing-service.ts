@@ -306,7 +306,7 @@ export const pendingApprovalsQuery = queryOptions({
 });
 
 export const issueSchema = z.object({
-  code: z.enum(["over", "short", "rejected", "price", "same_person", "no_photo"]),
+  code: z.enum(["over", "short", "rejected", "price", "same_person", "no_photo", "tax"]),
   item: z.string().optional(),
   expected: z.number().optional(),
   actual: z.number().optional(),
