@@ -4,8 +4,11 @@ import { useState } from "react";
 import { EmptyNote, PageIntro } from "@/components/shared/page-intro";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/dates";
+import { pesoExact } from "@/lib/format";
 import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
+import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
 import { ordersQuery, overviewQuery } from "./pos-service";
@@ -25,6 +28,9 @@ export function PosPage() {
     enabled: branchId !== "" && can("pos.manage"),
   });
 
+  // Dishes picked but not saved would be lost by opening another order, so ask first.
+  const [unsaved, setUnsaved] = useState(false);
+  const [waitingFor, setWaitingFor] = useState<(() => void) | null>(null);
   if (!branchId) return <EmptyNote>You are not assigned to an active branch.</EmptyNote>;
 
   const open = orders.data?.filter((order) => order.status === "open") ?? [];
@@ -41,9 +47,17 @@ export function PosPage() {
       : []),
   ];
 
+  function leave(action: () => void) {
+    if (unsaved) setWaitingFor(() => action);
+    else action();
+  }
+
   function show(id: string) {
-    setOrderId(id);
-    setView("order");
+    if (id === orderId) return setView("order");
+    leave(() => {
+      setOrderId(id);
+      setView("order");
+    });
   }
 
   return (
@@ -62,10 +76,12 @@ export function PosPage() {
               value: branch.id,
               label: branchLabel(branch, access.branches),
             }))}
-            onChange={(next) => {
-              setBranchId(next);
-              setOrderId(crypto.randomUUID());
-            }}
+            onChange={(next) =>
+              leave(() => {
+                setBranchId(next);
+                setOrderId(crypto.randomUUID());
+              })
+            }
           />
         </div>
       )}
@@ -85,13 +101,13 @@ export function PosPage() {
 
       {/* Kept while another tab is open, so dishes not yet saved are not lost. */}
       <div hidden={view !== "order"}>
-        <OrderScreen key={orderId} id={orderId} branchId={branchId} />
+        <OrderScreen key={orderId} id={orderId} branchId={branchId} onUnsaved={setUnsaved} />
       </div>
       {view === "list" &&
-        (orders.error ? (
-          <EmptyNote>{orders.error.message}</EmptyNote>
-        ) : !orders.data?.length ? (
-          <EmptyNote>No open orders, and nothing paid yet today.</EmptyNote>
+        (!orders.data?.length ? (
+          <EmptyNote>
+            {orders.error?.message ?? "No open orders, and nothing paid in the last week."}
+          </EmptyNote>
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
             {orders.data.map((order) => (
@@ -108,6 +124,8 @@ export function PosPage() {
                     <span className="block text-sm text-muted-foreground">
                       {order.reference}, {order.count} {order.count === 1 ? "dish" : "dishes"}
                       {order.unsent > 0 && `, ${order.unsent} not yet sent`}
+                      {order.paidAt && `, paid ${formatDateTime(order.paidAt)}`}
+                      {order.refund > 0 && `, to return ${pesoExact(order.refund)}`}
                     </span>
                   </span>
                   <span className="text-sm font-medium capitalize">{order.status}</span>
@@ -117,6 +135,15 @@ export function PosPage() {
           </ul>
         ))}
       {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
+      <ConfirmDiscard
+        unsaved={unsaved}
+        waiting={waitingFor !== null}
+        onStay={() => setWaitingFor(null)}
+        onDiscard={() => {
+          waitingFor?.();
+          setWaitingFor(null);
+        }}
+      />
     </div>
   );
 }

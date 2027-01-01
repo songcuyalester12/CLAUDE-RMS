@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyNote } from "@/components/shared/page-intro";
@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 import { CancelDialog } from "./cancel-dialog";
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
+import { StaleNote } from "./stale-note";
 import { OrderSlip } from "./order-slip";
 import { PaymentDialog } from "./payment-dialog";
 import {
@@ -26,7 +27,16 @@ import {
 } from "./pos-service";
 
 /** One order: pick dishes, send them to the kitchen, take payment. */
-export function OrderScreen({ id, branchId }: { id: string; branchId: string }) {
+export function OrderScreen({
+  id,
+  branchId,
+  onUnsaved,
+}: {
+  id: string;
+  branchId: string;
+  /** Told whether dishes are on the screen that are not saved yet. */
+  onUnsaved: (unsaved: boolean) => void;
+}) {
   const { can } = useAccess();
   const menu = useQuery(posMenuQuery(branchId));
   const list = useQuery(ordersQuery(branchId));
@@ -43,6 +53,8 @@ export function OrderScreen({ id, branchId }: { id: string; branchId: string }) 
   const [problem, setProblem] = useState<string | null>(null);
 
   const data = order.data;
+  const unsaved = added.length > 0;
+  useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
   const orderType = data?.orderType ?? type;
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
@@ -98,9 +110,10 @@ export function OrderScreen({ id, branchId }: { id: string; branchId: string }) 
     }
   }
 
-  if (menu.error) return <EmptyNote>{menu.error.message}</EmptyNote>;
-  if (order.error) return <EmptyNote>{order.error.message}</EmptyNote>;
-  if (!menu.data || (exists && !data)) return <EmptyNote>Loading…</EmptyNote>;
+  const failed = menu.error ?? order.error;
+  if (!menu.data || (exists && !data)) {
+    return <EmptyNote>{failed ? "Could not load. Check the connection." : "Loading…"}</EmptyNote>;
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_24rem] lg:items-start">
@@ -183,6 +196,7 @@ export function OrderScreen({ id, branchId }: { id: string; branchId: string }) 
               A cancellation is waiting for the manager.
             </p>
           )}
+          {failed && <StaleNote />}
           <FormError message={problem} />
 
           {isOpen && (

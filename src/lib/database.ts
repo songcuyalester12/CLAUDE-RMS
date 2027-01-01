@@ -104,6 +104,8 @@ const messages: Record<string, string> = {
   one_discount: "A dish can only have one discount.",
   cash_short: "The cash is less than the total.",
   already_paid: "This order was already paid.",
+  total_changed: "The order changed. Check the new total with the customer, then confirm again.",
+  reverse_sale: "This stock was used by a sale. Cancel the dish in Point of Sale instead.",
   cancel_waiting: "A cancellation is waiting for the manager. Decide on it first.",
   prepared_required: "Say whether the food was already prepared.",
 };

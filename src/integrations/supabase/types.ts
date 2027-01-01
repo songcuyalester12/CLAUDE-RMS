@@ -3072,7 +3072,7 @@ export type Database = {
         Returns: Json
       }
       pay_pos_order: {
-        Args: { _cardholders: Json; _method: string; _order_id: string; _received: number; _reference: string }
+        Args: { _cardholders: Json; _expected_total: number; _method: string; _order_id: string; _received: number; _reference: string }
         Returns: Json
       }
       pos_manager_overview: {

@@ -53,7 +53,7 @@ end $$;
 
 -- Anything not yet sent is sent first, so nothing is paid for without leaving stock. One failure undoes everything.
 create function public.pay_pos_order(
-  _order_id uuid, _method text, _received numeric, _reference text, _cardholders jsonb
+  _order_id uuid, _method text, _received numeric, _reference text, _cardholders jsonb, _expected_total numeric
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare _order public.pos_orders; _sum record; _money numeric;
@@ -74,6 +74,8 @@ begin
   perform public.send_pos_order(_order_id);
   select sum(q.amount) as total, sum(q.vat) as vat, sum(q.price - q.amount) as discount into _sum
     from public.pos_price_lines(_order_id, _cardholders) q;
+  -- Another device may have changed the order after the total was read out to the customer.
+  if _expected_total is distinct from _sum.total then raise exception 'total_changed'; end if;
   if _method = 'cash' then
     if _received is null or _received in ('NaN', 'Infinity') or _received <> round(_received, 2) or _received < _sum.total then
       raise exception 'cash_short';
@@ -97,5 +99,5 @@ end $$;
 revoke execute on function public.pos_price_lines(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.quote_pos_order(uuid, jsonb) from public, anon;
 grant execute on function public.quote_pos_order(uuid, jsonb) to authenticated;
-revoke execute on function public.pay_pos_order(uuid, text, numeric, text, jsonb) from public, anon;
-grant execute on function public.pay_pos_order(uuid, text, numeric, text, jsonb) to authenticated;
+revoke execute on function public.pay_pos_order(uuid, text, numeric, text, jsonb, numeric) from public, anon;
+grant execute on function public.pay_pos_order(uuid, text, numeric, text, jsonb, numeric) to authenticated;

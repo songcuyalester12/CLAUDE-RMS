@@ -1,4 +1,18 @@
 -- Dishes already sent can only be cancelled with a manager's approval.
+-- A sale's stock goes back only by cancelling the dish, so a sale and its stock cannot disagree.
+create or replace function public.protect_receipt_movements() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare _key text;
+begin
+  select source_key into _key from public.stock_movements where id = new.reverses_id;
+  if _key like 'receipt:%' then raise exception 'reverse_delivery'; end if;
+  if _key like 'production:%' then raise exception 'reverse_batch'; end if;
+  if _key like 'sale:%' or _key like 'sale-reversal:%' then
+    raise exception 'reverse_sale';
+  end if;
+  return new;
+end $$;
+
 create function public.request_pos_cancel(_id uuid, _order_id uuid, _line_ids uuid[], _reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare _order public.pos_orders;
@@ -39,6 +53,7 @@ begin
         from unnest(_request.line_ids) x
         join public.stock_movements m on m.source_key like 'sale:' || x || ':%'
         join public.ingredients i on i.id = m.ingredient_id join public.storage_locations s on s.id = m.storage_location_id
+          and not exists (select 1 from public.stock_movements r where r.reverses_id = m.id)
         order by m.ingredient_id, m.id loop
         if not _move.item_active or not _move.place_active then
           insert into public.pos_warnings (branch_id, order_id, line_id, ingredient_id, kind, quantity)
@@ -79,7 +94,7 @@ begin
       order by c.requested_at), '[]')
       from public.pos_cancellations c join public.pos_orders o on o.id = c.order_id where c.branch_id = _branch_id and c.status = 'pending'),
     'warnings', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'reference', o.reference, 'kind', w.kind,
-      'item', (select public.size_label(l.size_id) from public.pos_order_lines l where l.id = w.line_id),
+      'item', coalesce(public.size_label(w.size_id), (select public.size_label(l.size_id) from public.pos_order_lines l where l.id = w.line_id)),
       'ingredient', i.name, 'quantity', w.quantity, 'unit', i.base_unit, 'at', w.created_at) order by w.id desc), '[]')
       from public.pos_warnings w join public.pos_orders o on o.id = w.order_id left join public.ingredients i on i.id = w.ingredient_id
       where w.branch_id = _branch_id and w.checked_at is null and not w.voided),

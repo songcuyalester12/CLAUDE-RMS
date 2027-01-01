@@ -39,7 +39,13 @@ function PaymentForm({ order, close }: { order: Order; close: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   // An unfinished cardholder blocks payment, so a discount is never dropped without notice.
   const unfinished = !holders.every(complete);
-  const quote = useQuery(quoteQuery(order.id, holders.filter(complete)));
+  const quote = useQuery(
+    quoteQuery(
+      order.id,
+      lines.map((line) => line.id),
+      holders.filter(complete),
+    ),
+  );
 
   if (pay.data) {
     return (
@@ -66,6 +72,7 @@ function PaymentForm({ order, close }: { order: Order; close: () => void }) {
       onSubmit={(event) => {
         event.preventDefault();
         setProblem(null);
+        if (total === undefined) return;
         pay
           .mutateAsync({
             id: order.id,
@@ -73,8 +80,12 @@ function PaymentForm({ order, close }: { order: Order; close: () => void }) {
             received: method === "cash" ? Number(received) : null,
             reference: method === "gcash" ? reference : null,
             cardholders: holders,
+            expectedTotal: total,
           })
-          .catch((error: Error) => setProblem(error.message));
+          .catch((error: Error) => {
+            setProblem(error.message);
+            void quote.refetch();
+          });
       }}
     >
       {holders.map((holder, index) => (
@@ -208,7 +219,7 @@ function PaymentForm({ order, close }: { order: Order; close: () => void }) {
       <Button
         type="submit"
         className="h-11 w-full"
-        disabled={pay.isPending || unfinished || total === undefined}
+        disabled={pay.isPending || unfinished || quote.isFetching || total === undefined}
       >
         {pay.isPending ? "Saving…" : "Confirm payment"}
       </Button>

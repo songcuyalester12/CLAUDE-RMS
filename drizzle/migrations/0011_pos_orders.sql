@@ -150,18 +150,18 @@ begin
       from public.pos_order_lines l where l.order_id = _id));
 end $$;
 
--- Open orders, and today's paid ones so that a paid dish can still be cancelled.
+-- Open orders, and the last week's paid ones, so that a complaint can still be handled and money returned.
 create function public.pos_order_list(_branch_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.require_purchase_permission('pos.order', 'point-of-sale', _branch_id);
   return (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'reference', o.reference, 'orderType', o.order_type,
-    'tableNo', o.table_no, 'status', o.status,
+    'tableNo', o.table_no, 'status', o.status, 'paidAt', o.paid_at, 'refund', o.refund_amount,
     'count', (select count(*) from public.pos_order_lines l where l.order_id = o.id and l.cancelled_at is null),
     'unsent', (select count(*) from public.pos_order_lines l where l.order_id = o.id and l.cancelled_at is null and l.sent_at is null))
-    order by o.status, o.number desc), '[]')
+    order by o.status <> 'open', o.number desc), '[]')
     from public.pos_orders o where o.branch_id = _branch_id
-      and (o.status = 'open' or (o.paid_at at time zone 'Asia/Manila')::date = public.manila_today()));
+      and (o.status = 'open' or (o.paid_at at time zone 'Asia/Manila')::date >= public.manila_today() - 7));
 end $$;
 revoke execute on function public.pos_sellable(uuid) from public, anon, authenticated;
 revoke execute on function public.pos_menu(uuid) from public, anon;

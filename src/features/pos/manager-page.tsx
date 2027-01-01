@@ -10,6 +10,7 @@ import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
+import { StaleNote } from "./stale-note";
 import { checkWarning, overviewQuery, reviewCancel, type Overview } from "./pos-service";
 
 /** Cancellations to decide, stock warnings to check, and today's takings. */
@@ -17,12 +18,12 @@ export function ManagerPage({ branchId }: { branchId: string }) {
   const overview = useQuery(overviewQuery(branchId));
   const check = useRecordAction(checkWarning);
 
-  if (overview.error) return <EmptyNote>{overview.error.message}</EmptyNote>;
-  if (!overview.data) return <EmptyNote>Loading…</EmptyNote>;
+  if (!overview.data) return <EmptyNote>{overview.error?.message ?? "Loading…"}</EmptyNote>;
   const { waiting, warnings, paid } = overview.data;
 
   return (
     <div className="space-y-4">
+      {overview.error && <StaleNote />}
       <Panel title="Today">
         <dl className="grid grid-cols-2 gap-3 tabular-nums md:grid-cols-4">
           {[

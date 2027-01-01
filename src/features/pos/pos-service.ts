@@ -71,6 +71,8 @@ const orderListSchema = z.array(
     status: statusSchema,
     count: z.number(),
     unsent: z.number(),
+    paidAt: z.string().nullable(),
+    refund: z.number(),
   }),
 );
 
@@ -148,9 +150,15 @@ const cards = (holders: readonly Cardholder[]) =>
     line_ids: holder.lineIds,
   }));
 
-export const quoteQuery = (id: string, holders: readonly Cardholder[]) =>
+/** `lineIds` makes a new total whenever another device adds or cancels a dish. */
+export const quoteQuery = (
+  id: string,
+  lineIds: readonly string[],
+  holders: readonly Cardholder[],
+) =>
   queryOptions({
-    queryKey: [...root, "quote", id, holders],
+    queryKey: [...root, "quote", id, lineIds, holders],
+    staleTime: 0,
     queryFn: async () =>
       quoteSchema.parse(
         await call("quote_pos_order", { _order_id: id, _cardholders: cards(holders) }),
@@ -193,6 +201,7 @@ export const payOrder = async (input: {
   received: number | null;
   reference: string | null;
   cardholders: Cardholder[];
+  expectedTotal: number;
 }) =>
   z.object({ reference: z.string(), total: z.number(), change: z.number() }).parse(
     await call("pay_pos_order", {
@@ -201,6 +210,7 @@ export const payOrder = async (input: {
       _received: input.received,
       _reference: input.reference,
       _cardholders: cards(input.cardholders),
+      _expected_total: input.expectedTotal,
     }),
   );
 

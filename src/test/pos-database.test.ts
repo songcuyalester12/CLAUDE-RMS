@@ -182,16 +182,22 @@ const pay = (
   cardholders: unknown[] = [],
   method = "cash",
   reference: string | null = null,
+  expected?: number,
 ) =>
-  call<{ total: number; change: number }>(
-    "cashier",
-    "pay_pos_order",
-    id,
-    method,
-    received,
-    reference,
-    cardholders,
-  );
+  call<Quote>("cashier", "quote_pos_order", id, cardholders)
+    .catch(() => ({ total: 0 }))
+    .then((seen) =>
+      call<{ total: number; change: number }>(
+        "cashier",
+        "pay_pos_order",
+        id,
+        method,
+        received,
+        reference,
+        cardholders,
+        expected ?? seen.total,
+      ),
+    );
 
 const registration = (value: string) =>
   db.query("update public.restaurant_settings set tax_registration = $1 where restaurant_id = $2", [
@@ -430,7 +436,7 @@ describe("discount and payment", () => {
   it("needs a GCash reference and refuses a waiter", async () => {
     const { id } = await one(100);
     await expect(pay(id, null, [], "gcash")).rejects.toThrow("reference_required");
-    await expect(call("waiter", "pay_pos_order", id, "cash", 100, null, [])).rejects.toThrow(
+    await expect(call("waiter", "pay_pos_order", id, "cash", 100, null, [], 100)).rejects.toThrow(
       "not_allowed",
     );
     expect((await pay(id, null, [], "gcash", "GC-1")).total).toBe(100);
@@ -502,5 +508,71 @@ describe("cancelling", () => {
     await call("manager", "check_pos_warning", Number(warning!.id));
     const overview = await call<{ warnings: unknown[] }>("manager", "pos_manager_overview", BRUNCH);
     expect(overview.warnings).toEqual([]);
+  });
+});
+
+describe("review fixes", () => {
+  async function dish(name = "Meal") {
+    const rice = await ingredient("Rice", 1);
+    const item = await menuItem(name, 100);
+    await recipe(item, [{ ingredient_id: rice, quantity: 0.2 }]);
+    return { rice, item };
+  }
+
+  it("refuses payment when the total changed since it was shown", async () => {
+    const { item } = await dish();
+    const id = await order([serving(item)]);
+    await order([serving(item)], { id, person: "waiter" });
+    await expect(pay(id, null, [], "gcash", "GC-1", 100)).rejects.toThrow("total_changed");
+    expect((await view(id)).status).toBe("open");
+    expect((await pay(id, null, [], "gcash", "GC-1", 200)).total).toBe(200);
+  });
+
+  it("keeps recently paid orders reachable on later days", async () => {
+    const { item } = await dish();
+    const id = await order([serving(item)]);
+    await pay(id, 100);
+    await db.query("update public.pos_orders set paid_at = paid_at - interval '2 days'");
+    const list = await call<{ id: string }[]>("cashier", "pos_order_list", BRUNCH);
+    expect(list.map((entry) => entry.id)).toContain(id);
+  });
+
+  it("does not let a sale be reversed from Inventory", async () => {
+    const { item } = await dish();
+    await send(await order([serving(item)]));
+    const [move] = await rows<{ id: number }>(
+      "select id from public.stock_movements where source_key like 'sale:%'",
+    );
+    await expect(
+      call("owner", "request_stock_reversal", randomUUID(), Number(move!.id), "Wrong entry"),
+    ).rejects.toThrow("reverse_sale");
+  });
+
+  it("deducts the rest of a bundle when one dish has no recipe", async () => {
+    const { rice, item } = await dish("Adobo");
+    const drink = await menuItem("Drink", 30);
+    const combo = await menuItem("Set", 120, {
+      combo: [
+        { size_id: item.size, quantity: 2 },
+        { size_id: drink.size, quantity: 1 },
+      ],
+    });
+    await send(await order([serving(combo)]));
+    expect(await onHand(rice)).toBe(0.6);
+    const overview = await call<{ warnings: { kind: string; item: string }[] }>(
+      "manager",
+      "pos_manager_overview",
+      BRUNCH,
+    );
+    expect(overview.warnings).toHaveLength(1);
+    expect(overview.warnings[0]).toMatchObject({ kind: "no_recipe" });
+    expect(overview.warnings[0]!.item).toContain("Drink");
+  });
+
+  it("keeps the ordered price when the dish is made unavailable", async () => {
+    const { item } = await dish();
+    const id = await order([serving(item)]);
+    await call("owner", "set_menu_status", item.id, BRUNCH, "unavailable");
+    expect((await pay(id, 100)).total).toBe(100);
   });
 });
