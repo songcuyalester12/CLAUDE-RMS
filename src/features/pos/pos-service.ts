@@ -232,7 +232,7 @@ export const payOrder = async (input: {
   z.object({ reference: z.string(), total: z.number(), change: z.number() }).parse(
     await call("pay_pos_order_parts", {
       _order_id: input.id,
-      _parts: input.parts,
+      _parts: input.parts.map((part) => ({ ...part })),
       _cardholders: cards(input.cardholders),
       _expected_total: input.expectedTotal,
     }),

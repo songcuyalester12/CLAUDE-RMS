@@ -29,6 +29,11 @@ alter table public.pos_orders add column manager_discount_pct numeric(5,2) not n
   check (manager_discount_pct between 0 and 100);
 alter table public.pos_orders add column manager_discount_reason text check (char_length(manager_discount_reason) <= 200);
 alter table public.pos_orders add column manager_discount_by uuid references public.employee_profiles(id);
+alter table public.pos_payments add constraint pos_payments_amount_is_number check (amount not in ('NaN', 'Infinity', '-Infinity'));
+alter table public.pos_payments add constraint pos_payments_received_is_number check (received not in ('NaN', 'Infinity', '-Infinity'));
+alter table public.pos_settings add constraint pos_settings_service_charge_pct_is_number check (service_charge_pct not in ('NaN', 'Infinity', '-Infinity'));
+alter table public.pos_orders add constraint pos_orders_service_charge_is_number check (service_charge not in ('NaN', 'Infinity', '-Infinity'));
+alter table public.pos_orders add constraint pos_orders_manager_discount_pct_is_number check (manager_discount_pct not in ('NaN', 'Infinity', '-Infinity'));
 alter table public.pos_order_lines drop constraint pos_order_lines_applied_check;
 alter table public.pos_order_lines add constraint pos_order_lines_applied_check
   check (applied in ('none', 'promo', 'statutory', 'manager'));
