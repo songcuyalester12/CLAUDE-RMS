@@ -113,6 +113,13 @@
       "when": 1798638015583,
       "tag": "0015_static_purchasing_rules_queries",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798638016583,
+      "tag": "0016_kitchen_screen",
+      "breakpoints": true
     }
   ]
 }

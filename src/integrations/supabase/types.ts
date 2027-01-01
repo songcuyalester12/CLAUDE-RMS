@@ -3083,6 +3083,22 @@ export type Database = {
         Args: { _branch_id: string }
         Returns: Json
       }
+      kitchen_board: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      kitchen_set_ready: {
+        Args: { _branch_id: string; _line_ids: string[]; _ready: boolean }
+        Returns: undefined
+      }
+      list_category_stations: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
+      set_category_station: {
+        Args: { _category_id: string; _station: string }
+        Returns: undefined
+      }
       pos_order_list: {
         Args: { _branch_id: string }
         Returns: Json

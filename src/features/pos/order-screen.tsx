@@ -164,7 +164,13 @@ export function OrderScreen({
                   </span>
                   <span className="block text-sm text-muted-foreground">
                     {pesoExact(group.price * group.ids.length)}
-                    {group.cancelled ? ", cancelled" : group.sent ? ", sent to kitchen" : ""}
+                    {group.cancelled
+                      ? ", cancelled"
+                      : group.ready
+                        ? ", ready"
+                        : group.sent
+                          ? ", sent to kitchen"
+                          : ""}
                   </span>
                 </span>
                 {!group.sent && !group.cancelled && isOpen && (

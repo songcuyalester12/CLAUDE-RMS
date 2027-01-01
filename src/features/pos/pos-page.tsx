@@ -34,9 +34,10 @@ export function PosPage() {
   if (!branchId) return <EmptyNote>You are not assigned to an active branch.</EmptyNote>;
 
   const open = orders.data?.filter((order) => order.status === "open") ?? [];
+  const ready = open.reduce((sum, order) => sum + order.ready, 0);
   const tabs: { id: View; label: string }[] = [
     { id: "order", label: "Order" },
-    { id: "list", label: `Orders (${open.length})` },
+    { id: "list", label: `Orders (${open.length}${ready ? `, ${ready} ready` : ""})` },
     ...(can("pos.manage")
       ? [
           {
@@ -124,6 +125,7 @@ export function PosPage() {
                     <span className="block text-sm text-muted-foreground">
                       {order.reference}, {order.count} {order.count === 1 ? "dish" : "dishes"}
                       {order.unsent > 0 && `, ${order.unsent} not yet sent`}
+                      {order.status === "open" && order.ready > 0 && `, ${order.ready} ready`}
                       {order.paidAt && `, paid ${formatDateTime(order.paidAt)}`}
                       {order.refund > 0 && `, to return ${pesoExact(order.refund)}`}
                     </span>

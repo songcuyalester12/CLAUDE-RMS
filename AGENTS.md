@@ -50,3 +50,4 @@ use the editor.
 - Who may approve money is the `approval_limits` table through `can_approve_amount`; a missing row means no approval right. Document numbers come from `next_document_number`, so refused forms leave no gaps.
 - `src/lib/database.ts` is the one place that calls database functions and turns their error codes into sentences.
 - Point of sale orders, payments and cancellations change only through the `*_pos_*` database functions; stock leaves when an order is sent to the kitchen, and a shortage is recorded in `pos_warnings` instead of blocking the sale.
+- The kitchen screen reads `kitchen_board`; a dish is ready only through `kitchen_set_ready`, and `menu_categories.station` decides whether the kitchen, the bar or nobody makes it.

@@ -4,6 +4,7 @@ import {
   Boxes,
   Calculator,
   ChartColumn,
+  ChefHat,
   CookingPot,
   HandCoins,
   History,
@@ -112,6 +113,15 @@ export const modules = [
       "Flag differences between sent and received quantities",
       "See every transfer still on the way",
     ],
+  },
+  {
+    id: "kitchen-screen",
+    to: "/kitchen-screen",
+    title: "Kitchen Screen",
+    group: "Kitchen",
+    icon: ChefHat,
+    summary: "See what to make, oldest first, and mark each dish ready.",
+    planned: [],
   },
   {
     id: "recipe-management",

@@ -7,6 +7,8 @@ export interface Serving {
   regularPrice: number | null;
   sent: boolean;
   cancelled: boolean;
+  /** The kitchen marked it ready. */
+  ready?: boolean;
 }
 
 export interface ServingGroup extends Omit<Serving, "id"> {
@@ -17,7 +19,14 @@ export interface ServingGroup extends Omit<Serving, "id"> {
 export function groupLines(lines: readonly Serving[]): ServingGroup[] {
   const groups = new Map<string, ServingGroup>();
   for (const { id, ...line } of lines) {
-    const key = [line.sizeId, line.price, line.regularPrice, line.sent, line.cancelled].join("|");
+    const key = [
+      line.sizeId,
+      line.price,
+      line.regularPrice,
+      line.sent,
+      line.cancelled,
+      line.ready ?? false,
+    ].join("|");
     const group = groups.get(key);
     if (group) group.ids.push(id);
     else groups.set(key, { ...line, ids: [id] });
