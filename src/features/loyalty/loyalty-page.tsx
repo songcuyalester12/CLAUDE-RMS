@@ -19,6 +19,7 @@ import {
   saveProgram,
   type Admin,
 } from "./loyalty-service";
+import { Promos } from "./promos-panel";
 import { QrCode } from "./qr-code";
 
 export function LoyaltyPage() {
@@ -56,6 +57,7 @@ export function LoyaltyPage() {
         <>
           <Settings key={branchId} branchId={branchId} data={admin.data} />
           {admin.data.joinToken && <StoreCode token={admin.data.joinToken} />}
+          <Promos branchId={branchId} />
           <Members branchId={branchId} data={admin.data} />
         </>
       )}

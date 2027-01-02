@@ -2823,6 +2823,83 @@ export type Database = {
       loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json }
       loyalty_order: { Args: { _order_id: string }; Returns: Json }
       loyalty_attach: { Args: { _order_id: string; _member_id: string | null }; Returns: undefined }
+      loyalty_promos: {
+        Args: {
+          _card: string
+        }
+        Returns: Json
+      }
+      loyalty_push_key: {
+        Args: {
+          _card: string
+        }
+        Returns: string
+      }
+      loyalty_subscribe: {
+        Args: {
+          _card: string
+          _endpoint: string
+          _p256dh: string
+          _auth: string
+        }
+        Returns: undefined
+      }
+      loyalty_unsubscribe: {
+        Args: {
+          _card: string
+          _endpoint: string
+        }
+        Returns: undefined
+      }
+      loyalty_promo_admin: {
+        Args: {
+          _branch_id: string
+        }
+        Returns: Json
+      }
+      loyalty_save_promo: {
+        Args: {
+          _branch_id: string
+          _id: string
+          _title: string
+          _message: string
+          _photo: string
+          _ends_on: string
+        }
+        Returns: undefined
+      }
+      loyalty_remove_promo: {
+        Args: {
+          _branch_id: string
+          _id: string
+        }
+        Returns: undefined
+      }
+      loyalty_set_push_key: {
+        Args: {
+          _branch_id: string
+          _public: string
+          _private: string
+        }
+        Returns: undefined
+      }
+      loyalty_send_batch: {
+        Args: {
+          _branch_id: string
+          _promo_id: string
+          _after: string
+        }
+        Returns: Json
+      }
+      loyalty_push_done: {
+        Args: {
+          _branch_id: string
+          _promo_id: string
+          _gone: string[]
+          _finished: boolean
+        }
+        Returns: undefined
+      }
       loyalty_redeem: { Args: { _order_id: string; _member_id: string; _line_id: string }; Returns: undefined }
       loyalty_admin: { Args: { _branch_id: string }; Returns: Json }
       loyalty_save: { Args: { _branch_id: string; _on: boolean; _minimum: number; _needed: number; _reward_size_ids: string[] }; Returns: string | null }

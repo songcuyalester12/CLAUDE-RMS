@@ -1,6 +1,6 @@
 # Virtual loyalty card
 
-Status: approved by the owner. Part 1 built.
+Status: approved by the owner. Parts 1 and 2 built.
 
 ## Intent
 Bring customers back, and tell them about promos.

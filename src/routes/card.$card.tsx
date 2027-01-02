@@ -11,6 +11,11 @@ export const Route = createFileRoute("/card/$card")({
       { name: "robots", content: "noindex" },
       { name: "referrer", content: "no-referrer" },
     ],
+    // Lets the card be added to the home screen as an app, which iPhone alerts need.
+    links: [
+      { rel: "manifest", href: "/loyalty.webmanifest" },
+      { rel: "apple-touch-icon", href: "/loyalty-192.png" },
+    ],
   }),
   component: Page,
 });

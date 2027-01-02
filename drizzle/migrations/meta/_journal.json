@@ -211,6 +211,13 @@
       "when": 1798638176590,
       "tag": "0029_loyalty_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798638176591,
+      "tag": "0030_loyalty_promos",
+      "breakpoints": true
     }
   ]
 }

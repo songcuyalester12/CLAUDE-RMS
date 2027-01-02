@@ -90,6 +90,11 @@ const messages: Record<string, string> = {
   too_late: "A stamp can only be added on the day the order was paid.",
   not_enough_stamps: "This card does not have enough stamps yet.",
   reward_not_on_order: "That item cannot be made free. Open the loyalty card again.",
+  promo_text: "Write a title and a message.",
+  promo_photo: "This picture is too big. Choose another.",
+  already_sent: "The alert for this promo was already sent.",
+  push_not_ready: "Turn on the loyalty card and open this page again first.",
+  push_unsupported: "This browser cannot receive alerts. Use Chrome, or Safari on iPhone.",
   reward_required: "Tick at least one free item first.",
   too_many_rewards: "Choose 20 free items at most.",
   expense_date: "Choose today or an earlier date.",
@@ -201,9 +206,18 @@ export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Ou
     mutationFn: run,
     onSettled: () =>
       Promise.all(
-        ["purchasing", "inventory", "kitchen", "audit-logs", "pos", "attendance", "payroll"].map(
-          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "purchasing",
+          "inventory",
+          "kitchen",
+          "audit-logs",
+          "pos",
+          "attendance",
+          "payroll",
+          "expenses",
+          "loyalty",
+          "loyalty-promos",
+        ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       ),
   });
 }

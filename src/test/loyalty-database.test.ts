@@ -99,7 +99,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.exec(
-    "delete from public.loyalty_rewards; delete from public.loyalty_stamps; delete from public.loyalty_members; delete from public.loyalty_programs;",
+    "delete from public.loyalty_devices; delete from public.loyalty_rewards; delete from public.loyalty_stamps; delete from public.loyalty_members; delete from public.loyalty_programs;",
   );
   token = (await settings(true))!;
 });
@@ -259,4 +259,83 @@ it("needs at least one free item, from this restaurant, to turn on", async () =>
   const save = (ids: string[]) => call("manager", "loyalty_save", BRUNCH, true, 200, 3, ids);
   await expect(save([])).rejects.toThrow("reward_required");
   await expect(save([size, randomUUID()])).rejects.toThrow("not_found");
+});
+
+const day = (offset: number) =>
+  new Date(Date.now() + 8 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+const promo = (id: string, title: string, ends: string) =>
+  call("manager", "loyalty_save_promo", BRUNCH, id, title, "Come and try it.", null, ends);
+const endpoint = "https://fcm.googleapis.com/fcm/send/";
+const subscribe = (card: string, address: string) =>
+  call("anonymous", "loyalty_subscribe", card, address, "p".repeat(87), "a".repeat(22));
+
+it("shows customers the promos that have not ended", async () => {
+  await db.exec("delete from public.loyalty_promos");
+  const member = await join("09171234567");
+  const id = randomUUID();
+  await promo(id, "Family bundle", day(3));
+  await promo(id, "Family bundle", day(3));
+  await expect(promo(randomUUID(), "Old one", day(-1))).rejects.toThrow("date_passed");
+  await expect(
+    call("cashier", "loyalty_save_promo", BRUNCH, randomUUID(), "No", "No way.", null, day(1)),
+  ).rejects.toThrow("not_allowed");
+  const shown = () => call<{ title: string }[]>("anonymous", "loyalty_promos", member.card);
+  expect((await shown()).map((item) => item.title)).toEqual(["Family bundle"]);
+  await call("manager", "loyalty_remove_promo", BRUNCH, id);
+  expect(await shown()).toEqual([]);
+});
+
+it("keeps the alert keys set once and gives customers only the public one", async () => {
+  const member = await join("09171234567");
+  expect(await call("anonymous", "loyalty_push_key", member.card)).toBeNull();
+  await call("manager", "loyalty_set_push_key", BRUNCH, "P".repeat(87), "S".repeat(43));
+  await call("manager", "loyalty_set_push_key", BRUNCH, "Q".repeat(87), "T".repeat(43));
+  expect(await call("anonymous", "loyalty_push_key", member.card)).toBe("P".repeat(87));
+});
+
+it("sends a promo once, in batches, to phones that allowed alerts", async () => {
+  await db.exec("delete from public.loyalty_promos");
+  const member = await join("09171234567");
+  await call("manager", "loyalty_set_push_key", BRUNCH, "P".repeat(87), "S".repeat(43));
+  await subscribe(member.card, `${endpoint}one`);
+  await subscribe(member.card, `${endpoint}two`);
+  await expect(subscribe(member.card, "https://evil.example.com/x")).rejects.toThrow(
+    "push_unsupported",
+  );
+  const id = randomUUID();
+  await promo(id, "Family bundle", day(3));
+  const batch = (after: string | null) =>
+    call<{ targets: { endpoint: string; card: string }[]; vapid: { privateKey: string } }>(
+      "manager",
+      "loyalty_send_batch",
+      BRUNCH,
+      id,
+      after,
+    );
+  const first = await batch(null);
+  expect(first.vapid.privateKey).toBe("S".repeat(43));
+  expect(first.targets.map((target) => target.endpoint)).toEqual([
+    `${endpoint}one`,
+    `${endpoint}two`,
+  ]);
+  expect(first.targets[0]!.card).toBe(member.card);
+  await expect(call("cashier", "loyalty_send_batch", BRUNCH, id, null)).rejects.toThrow(
+    "not_allowed",
+  );
+  await call("manager", "loyalty_push_done", BRUNCH, id, [`${endpoint}one`], true);
+  await expect(batch(null)).rejects.toThrow("already_sent");
+  const [left] = await db
+    .query<{ count: string }>("select count(*) from public.loyalty_devices")
+    .then((result) => result.rows);
+  expect(Number(left!.count)).toBe(1);
+});
+
+it("stops alerts when the card is deleted or moved to a new phone", async () => {
+  const member = await join("09171234567");
+  await subscribe(member.card, `${endpoint}gone`);
+  await call("manager", "loyalty_reissue", BRUNCH, member.id);
+  const { rows } = await db.query("select 1 from public.loyalty_devices where member_id = $1", [
+    member.id,
+  ]);
+  expect(rows).toEqual([]);
 });
