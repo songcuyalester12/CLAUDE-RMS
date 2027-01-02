@@ -95,7 +95,8 @@ function PartFields({
           inputMode="decimal"
           step={0.01}
           min={0}
-          required
+          // A bill that is all free items needs no money typed in.
+          required={due > 0}
           value={part.received}
           onChange={(event) => onChange({ received: event.target.value })}
           {...(part.received && change >= 0 && { hint: `Change ${pesoExact(change)}` })}
