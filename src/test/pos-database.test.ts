@@ -771,3 +771,89 @@ describe("free item chosen on the loyalty card", () => {
     expect(await claims()).toEqual([]);
   });
 });
+
+describe("daily cash check", () => {
+  interface DayCheck {
+    lines: { method: string; expected: number; actual: number | null; reason: string | null }[];
+    checkedBy: string | null;
+    changed: boolean;
+    history: { date: string; difference: number; by: string; changed: boolean }[];
+  }
+  let today: string;
+  const dayCheck = (date = today) => call<DayCheck>("manager", "pos_day_check", BRUNCH, date);
+  const save = (
+    counted: Partial<Record<string, number>>,
+    options: { reason?: string; date?: string; expected?: Partial<Record<string, number>> } = {},
+    person: Person = "manager",
+  ) =>
+    dayCheck().then(({ lines }) =>
+      call(
+        person,
+        "save_pos_day_check",
+        BRUNCH,
+        options.date ?? today,
+        lines.map((line) => ({
+          method: line.method,
+          expected: options.expected?.[line.method] ?? line.expected,
+          actual: counted[line.method] ?? line.expected,
+          reason: options.reason ?? null,
+        })),
+      ),
+    );
+
+  /** One cash sale of 100, one GCash sale of 100, and 30 taken out of the drawer. */
+  beforeEach(async () => {
+    const [row] = await rows<{ d: string }>("select public.manila_today()::text as d");
+    today = row!.d;
+    const item = await menuItem("Lugaw", 100);
+    await pay(await order([serving(item)]), 100);
+    await pay(await order([serving(item)]), null, [], "gcash", "GC123");
+    const [shift] = await rows<{ id: string }>(
+      "select id from public.pos_shifts where branch_id = $1 and closed_at is null",
+      [BRUNCH],
+    );
+    await call("cashier", "add_pos_cash_out", randomUUID(), shift!.id, 30, "Ice");
+  });
+  beforeEach(() => db.exec("delete from public.pos_day_checks"));
+
+  it("works out what each way of paying should hold", async () => {
+    const check = await dayCheck();
+    expect(check.lines.map((line) => [line.method, line.expected, line.actual])).toEqual([
+      ["cash", 70, null],
+      ["gcash", 100, null],
+      ["maya", 0, null],
+      ["qrph", 0, null],
+      ["card", 0, null],
+    ]);
+    expect(check.history).toEqual([]);
+  });
+
+  it("asks why when the money does not match, and remembers who checked", async () => {
+    await expect(save({ cash: 60 })).rejects.toThrow("reason_required");
+    await save({ cash: 60 }, { reason: "Wrong change" });
+    const check = await dayCheck();
+    expect(check.lines[0]).toMatchObject({ actual: 60, reason: "Wrong change" });
+    expect(check.lines[1]).toMatchObject({ actual: 100, reason: null });
+    expect(check.history).toMatchObject([{ date: today, difference: -10, changed: false }]);
+    expect(check.checkedBy).toBeTruthy();
+  });
+
+  it("keeps every save, shows the newest and notices later sales", async () => {
+    await save({});
+    await save({ cash: 75 }, { reason: "Found a coin" });
+    const [count] = await rows<{ n: number }>(
+      "select count(distinct saved_at)::int as n from public.pos_day_checks",
+    );
+    expect(count!.n).toBe(2);
+    expect((await dayCheck()).history).toMatchObject([{ difference: 5, changed: false }]);
+    await pay(await order([serving(await menuItem("Goto", 50))]), 50);
+    expect(await dayCheck()).toMatchObject({ changed: true, history: [{ changed: true }] });
+  });
+
+  it("refuses old totals, future days and the cashier", async () => {
+    await expect(save({}, { expected: { cash: 1 } })).rejects.toThrow("totals_changed");
+    await expect(save({}, { date: "2999-01-01" })).rejects.toThrow("invalid_date");
+    await expect(save({}, {}, "cashier")).rejects.toThrow();
+    await expect(call("cashier", "pos_day_check", BRUNCH, today)).rejects.toThrow();
+  });
+});

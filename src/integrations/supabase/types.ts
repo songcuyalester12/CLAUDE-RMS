@@ -2840,6 +2840,11 @@ export type Database = {
         Returns: undefined;
       };
       loyalty_claim_reject: { Args: { _id: string }; Returns: undefined };
+      pos_day_check: { Args: { _branch_id: string; _date: string }; Returns: Json };
+      save_pos_day_check: {
+        Args: { _branch_id: string; _date: string; _lines: Json };
+        Returns: undefined;
+      };
       loyalty_leave: { Args: { _card: string }; Returns: undefined };
       loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json };
       loyalty_order: { Args: { _order_id: string }; Returns: Json };

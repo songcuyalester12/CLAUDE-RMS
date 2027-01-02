@@ -260,6 +260,13 @@
       "when": 1798638176597,
       "tag": "0036_loyalty_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798638176598,
+      "tag": "0037_pos_day_checks",
+      "breakpoints": true
     }
   ]
 }

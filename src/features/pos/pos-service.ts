@@ -493,6 +493,49 @@ export const reportQuery = (branchId: string, date: string) =>
     refetchInterval: live,
   });
 
+const payMethod = z.enum(["cash", "gcash", "maya", "qrph", "card"]);
+const dayCheckSchema = z.object({
+  lines: z.array(
+    z.object({
+      method: payMethod,
+      expected: z.number(),
+      actual: z.number().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
+  checkedBy: z.string().nullable(),
+  checkedAt: z.string().nullable(),
+  changed: z.boolean(),
+  history: z.array(
+    z.object({
+      date: z.string(),
+      difference: z.number(),
+      by: z.string(),
+      reasons: z.array(z.string()),
+      changed: z.boolean(),
+    }),
+  ),
+});
+export type DayCheck = z.infer<typeof dayCheckSchema>;
+export const dayCheckQuery = (branchId: string, date: string) =>
+  queryOptions({
+    queryKey: [...root, "day-check", branchId, date],
+    queryFn: async () =>
+      dayCheckSchema.parse(await call("pos_day_check", { _branch_id: branchId, _date: date })),
+    refetchInterval: live,
+    retry: false,
+  });
+export const saveDayCheck = (input: {
+  branchId: string;
+  date: string;
+  lines: { method: string; expected: number; actual: number; reason: string | null }[];
+}) =>
+  call("save_pos_day_check", {
+    _branch_id: input.branchId,
+    _date: input.date,
+    _lines: input.lines,
+  });
+
 export const openShift = (input: { id: string; branchId: string; opening: number }) =>
   call("open_pos_shift", { _id: input.id, _branch_id: input.branchId, _opening: input.opening });
 
