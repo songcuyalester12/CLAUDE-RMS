@@ -309,6 +309,13 @@
       "when": 1798638176604,
       "tag": "0043_dashboard_today",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798638176605,
+      "tag": "0044_dashboard_methods",
+      "breakpoints": true
     }
   ]
 }

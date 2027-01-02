@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { formatLongDay } from "@/lib/dates";
 import { AlertsPanel } from "./components/alerts-panel";
 import { BestSellers } from "./components/best-sellers";
-import { DailySalesChart, MonthlySalesChart } from "./components/sales-charts";
 import { DashboardFilters } from "./components/dashboard-filters";
 import { ExpenseBreakdown } from "./components/expense-breakdown";
 import { ItemsSold } from "./components/items-sold";
@@ -61,9 +60,7 @@ export function DashboardPage({ data, onSearchChange }: DashboardPageProps) {
             <AlertsPanel data={data} />
           </div>
 
-          <DailySalesChart data={data} />
           <div className="grid gap-5 @4xl:grid-cols-2">
-            <MonthlySalesChart data={data} />
             <FoodCostChart data={data} />
             <ExpenseBreakdown data={data} />
             <BestSellers data={data} />

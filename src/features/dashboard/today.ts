@@ -25,6 +25,17 @@ const schema = z.object({
     }),
   ),
   openShifts: z.array(z.object({ branchId: z.string() })),
+  // Empty until the database update is run.
+  methods: z
+    .array(
+      z.object({
+        branchId: z.string(),
+        period: z.enum(["today", "month"]),
+        method: z.enum(["cash", "gcash", "maya", "qrph", "card"]),
+        amount,
+      }),
+    )
+    .optional(),
 });
 
 export const todayQuery = () =>
@@ -49,3 +60,10 @@ export function hourPoints(rows: readonly { hour: number; sales: number }[]) {
       .reduce((sum, row) => sum + row.sales, 0),
   }));
 }
+
+/** The three places the money goes. Bank covers Maya, QR Ph and card. */
+export const pockets = [
+  { title: "Cash", note: "Money in the drawer", methods: ["cash"] },
+  { title: "GCash", note: "Paid to GCash", methods: ["gcash"] },
+  { title: "Bank", note: "Maya, QR Ph and card", methods: ["maya", "qrph", "card"] },
+] as const;

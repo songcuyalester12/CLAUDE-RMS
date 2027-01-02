@@ -16,7 +16,7 @@ import { formatDateTime } from "@/lib/dates";
 import { count, peso, pesoExact, pesoShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { itemsSoldQuery, totalsOf } from "../items-sold";
-import { hourPoints, todayQuery } from "../today";
+import { hourPoints, pockets, todayQuery } from "../today";
 import type { DashboardData } from "../types";
 import { ChartTooltipBox } from "./chart-tooltip";
 
@@ -138,6 +138,31 @@ export function Overview({ data }: { data: DashboardData }) {
           <p className="text-xs text-muted-foreground">{pesoExact(category?.sales ?? 0)}</p>
         </Tile>
       </div>
+
+      {live.data?.methods && (
+        <div className="grid gap-4 @md:grid-cols-3">
+          {pockets.map((pocket) => {
+            const paid = (period: "today" | "month") =>
+              shown(live.data?.methods)
+                .filter(
+                  (row) =>
+                    row.period === period &&
+                    (pocket.methods as readonly string[]).includes(row.method),
+                )
+                .reduce((total, row) => total + row.amount, 0);
+            return (
+              <Tile
+                key={pocket.title}
+                title={`${pocket.title} today`}
+                value={pesoExact(paid("today"))}
+              >
+                <p className="text-sm tabular-nums">This month: {pesoExact(paid("month"))}</p>
+                <p className="text-xs text-muted-foreground">{pocket.note}</p>
+              </Tile>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid gap-4 @4xl:grid-cols-[2fr_1fr]">
         <Panel title="Sales and growth trend">

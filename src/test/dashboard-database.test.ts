@@ -200,6 +200,7 @@ it("gives today's orders, hours, recent orders and open register", async () => {
     hours: { hour: number; sales: number }[];
     recent: { status: string; total: number; count: number }[];
     openShifts: unknown[];
+    methods: { period: string; method: string; amount: number }[];
   }
   const load = async (person: Person) => {
     const [row] = await runAs<{ result: Today }>(
@@ -219,6 +220,25 @@ it("gives today's orders, hours, recent orders and open register", async () => {
   expect(data.hours).toEqual([{ branchId: BRUNCH, hour: 0, sales: 1120 }]);
   expect(data.recent[0]).toMatchObject({ status: "paid", total: 1120, count: 1 });
   expect(data.openShifts).toEqual([]);
+  // Split by how it was paid. Money given back comes out of the cash.
+  const [paid] = (
+    await db.query<{ id: string }>("select id from public.pos_orders where status = 'paid'")
+  ).rows;
+  // No shift is open in this test, so the shift rule is switched off for the made-up payment.
+  await db.exec("set session_replication_role = replica");
+  await db.query(
+    "insert into public.pos_payments (order_id, branch_id, method, amount) values ($1,$2,'gcash',700), ($1,$2,'cash',420)",
+    [paid!.id, BRUNCH],
+  );
+  await db.query("update public.pos_orders set refund_amount = 20 where id = $1", [paid!.id]);
+  await db.exec("set session_replication_role = origin");
+  const split = (await load("owner")).methods;
+  for (const period of ["today", "month"]) {
+    expect(split.filter((row) => row.period === period)).toEqual([
+      { branchId: BRUNCH, period, method: "cash", amount: 400 },
+      { branchId: BRUNCH, period, method: "gcash", amount: 700 },
+    ]);
+  }
   expect((await load("otherManager")).recent).toEqual([]);
   await expect(load("cashier")).rejects.toThrow("not_allowed");
 });
