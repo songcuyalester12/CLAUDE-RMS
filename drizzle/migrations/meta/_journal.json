@@ -288,6 +288,13 @@
       "when": 1798638176601,
       "tag": "0040_wastage",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798638176602,
+      "tag": "0041_cancelled_orders",
+      "breakpoints": true
     }
   ]
 }

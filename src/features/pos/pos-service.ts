@@ -116,8 +116,12 @@ const orderListSchema = z.array(
     ready: z.number(),
     paidAt: z.string().nullable(),
     refund: z.number(),
+    // Defaults keep the list working before the database update is run.
+    cancelWaiting: z.boolean().default(false),
+    cancelReason: z.string().nullable().default(null),
   }),
 );
+export type OrderSummary = z.infer<typeof orderListSchema>[number];
 
 const quoteSchema = z.object({
   lines: z.array(z.object({ id: z.string(), amount: z.number(), applied: z.string() })),

@@ -501,6 +501,26 @@ describe("cancelling", () => {
     await expect(call("cashier", "pos_manager_overview", BRUNCH)).rejects.toThrow("not_allowed");
   });
 
+  it("lists a waiting and then a cancelled order for the cancelled tab", async () => {
+    const { line, id } = await sent();
+    const entry = async () =>
+      (
+        await call<
+          { id: string; status: string; cancelWaiting: boolean; cancelReason: string | null }[]
+        >("cashier", "pos_order_list", BRUNCH)
+      ).find((order) => order.id === id);
+    expect(await entry()).toMatchObject({ cancelWaiting: false, cancelReason: null });
+    const request = await ask(id, line.id);
+    expect(await entry()).toMatchObject({ status: "open", cancelWaiting: true });
+    await review("manager", request, true);
+    // Never paid, so only the cancellation date can keep it on the list.
+    expect(await entry()).toMatchObject({
+      status: "cancelled",
+      cancelWaiting: false,
+      cancelReason: "Wrong dish",
+    });
+  });
+
   it("lets the manager mark a warning checked", async () => {
     const item = await menuItem("Halo", 50);
     await send(await order([serving(item)]));

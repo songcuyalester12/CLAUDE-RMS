@@ -17,13 +17,13 @@ import { PrinterButton } from "@/features/printing/printer-button";
 import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
+import { OrderList } from "./order-list";
 import { OrderScreen } from "./order-screen";
 import { ClaimList } from "./claim-list";
 import { StaffMealButton } from "@/features/staff-meal/staff-meal-button";
 import { RequestList } from "./floor";
 import { TableMap } from "./table-map";
 import {
-  orderPlace,
   ordersQuery,
   overviewQuery,
   requestsQuery,
@@ -33,7 +33,7 @@ import {
 } from "./pos-service";
 import { ShiftPage } from "./shift-page";
 
-type View = "order" | "list" | "tables" | "requests" | "shift" | "manager";
+type View = "order" | "list" | "cancelled" | "tables" | "requests" | "shift" | "manager";
 
 export function PosPage() {
   const { access, can } = useAccess();
@@ -80,11 +80,24 @@ export function PosPage() {
   if (!branchId) return <EmptyNote>You are not assigned to an active branch.</EmptyNote>;
 
   const open = orders.data?.filter((order) => order.status === "open") ?? [];
-  const ready = open.reduce((sum, order) => sum + order.ready, 0);
+  // An order waiting for the manager cannot be paid, so it leaves the good list until decided.
+  const isCancelled = (order: { status: string; cancelWaiting: boolean }) =>
+    order.cancelWaiting || order.status === "cancelled";
+  const good = orders.data?.filter((order) => !isCancelled(order)) ?? [];
+  const cancelled = orders.data?.filter(isCancelled) ?? [];
+  // Waiting ones first, because they still need the manager.
+  cancelled.sort((a, b) => Number(b.cancelWaiting) - Number(a.cancelWaiting));
+  const cancelWaiting = cancelled.filter((order) => order.cancelWaiting).length;
+  const goodOpen = good.filter((order) => order.status === "open");
+  const ready = goodOpen.reduce((sum, order) => sum + order.ready, 0);
   const waiting = (requests.data?.length ?? 0) + (claims.data?.length ?? 0);
   const tabs: { id: View; label: string }[] = [
     { id: "order", label: "Order" },
-    { id: "list", label: `Orders (${open.length}${ready ? `, ${ready} ready` : ""})` },
+    { id: "list", label: `Orders (${goodOpen.length}${ready ? `, ${ready} ready` : ""})` },
+    {
+      id: "cancelled",
+      label: cancelWaiting ? `Cancelled (${cancelWaiting} waiting)` : "Cancelled",
+    },
     ...(setup.data?.tableCount ? [{ id: "tables" as const, label: "Tables" }] : []),
     ...(waiting ? [{ id: "requests" as const, label: `Customer orders (${waiting})` }] : []),
     ...(can("pos.pay")
@@ -222,36 +235,20 @@ export function PosPage() {
           search={search}
         />
       </div>
-      {view === "list" &&
-        (!orders.data?.length ? (
-          <EmptyNote>
-            {orders.error?.message ?? "No open orders, and nothing paid in the last week."}
-          </EmptyNote>
-        ) : (
-          <ul className="divide-y rounded-lg border bg-card">
-            {orders.data.map((order) => (
-              <li key={order.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-muted"
-                  onClick={() => show(order.id)}
-                >
-                  <span>
-                    <span className="font-medium">{orderPlace(order)}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {order.reference}, {order.count} {order.count === 1 ? "dish" : "dishes"}
-                      {order.unsent > 0 && `, ${order.unsent} not yet sent`}
-                      {order.status === "open" && order.ready > 0 && `, ${order.ready} ready`}
-                      {order.paidAt && `, paid ${formatDateTime(order.paidAt)}`}
-                      {order.refund > 0 && `, to return ${pesoExact(order.refund)}`}
-                    </span>
-                  </span>
-                  <span className="text-sm font-medium capitalize">{order.status}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {view === "list" && (
+        <OrderList
+          orders={good}
+          empty={orders.error?.message ?? "No open orders, and nothing paid in the last week."}
+          onOpen={show}
+        />
+      )}
+      {view === "cancelled" && (
+        <OrderList
+          orders={cancelled}
+          empty={orders.error?.message ?? "No cancelled orders in the last week."}
+          onOpen={show}
+        />
+      )}
       {view === "tables" && (
         <TableMap
           key={branchId}
