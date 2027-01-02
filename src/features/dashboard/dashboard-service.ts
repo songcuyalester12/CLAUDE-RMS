@@ -187,6 +187,7 @@ export function getDashboardData(
     ),
     trendUnit: weekly ? "week" : "day",
     trendRange: { from: trendFrom < earliestDay ? earliestDay : trendFrom, to: range.to },
+    week: trendPoints(records, addDays(today, -6), today, 1),
     months,
     topItems: bestSellers(source.topItems.filter(inBranch)),
     alerts: source.alerts.filter(inBranch),

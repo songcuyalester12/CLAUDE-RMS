@@ -193,3 +193,32 @@ it("counts units and sales per item and cashier for the items sold box", async (
   await expect(rows("cashier")).rejects.toThrow("not_allowed");
   await expect(rows("owner", "2026-01-01", "2026-03-10")).rejects.toThrow("date_range");
 });
+
+it("gives today's orders, hours, recent orders and open register", async () => {
+  interface Today {
+    today: { branchId: string; orders: number; sales: number }[];
+    hours: { hour: number; sales: number }[];
+    recent: { status: string; total: number; count: number }[];
+    openShifts: unknown[];
+  }
+  const load = async (person: Person) => {
+    const [row] = await runAs<{ result: Today }>(
+      db,
+      person,
+      "select public.dashboard_today() as result",
+    );
+    return row!.result;
+  };
+  await db.exec("set session_replication_role = replica");
+  await db.query(
+    "update public.pos_orders set paid_at = date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila' where status = 'paid'",
+  );
+  await db.exec("set session_replication_role = origin");
+  const data = await load("owner");
+  expect(data.today).toEqual([{ branchId: BRUNCH, orders: 1, sales: 1120 }]);
+  expect(data.hours).toEqual([{ branchId: BRUNCH, hour: 0, sales: 1120 }]);
+  expect(data.recent[0]).toMatchObject({ status: "paid", total: 1120, count: 1 });
+  expect(data.openShifts).toEqual([]);
+  expect((await load("otherManager")).recent).toEqual([]);
+  await expect(load("cashier")).rejects.toThrow("not_allowed");
+});

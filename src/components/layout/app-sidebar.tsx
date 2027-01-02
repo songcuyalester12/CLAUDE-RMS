@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -12,6 +13,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
 import { moduleForPath, modules } from "@/config/modules";
 import { canOpen } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
@@ -29,15 +31,16 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
-        <div className="flex items-center gap-3 px-1 group-data-[collapsible=icon]:px-0">
-          <BrandMark className="size-8 shrink-0" />
-          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="text-base leading-tight font-semibold text-sidebar-accent-foreground">
-              KaHapsay
-            </p>
-            <p className="text-xs leading-tight text-sidebar-foreground">POS System</p>
-          </div>
+      <SidebarHeader className="items-center border-b border-sidebar-border py-3">
+        <BrandMark className="size-16 group-data-[collapsible=icon]:size-8" />
+        <div className="text-center leading-none group-data-[collapsible=icon]:hidden">
+          <p className="text-2xl font-extrabold">
+            <span className="text-brand">Ka</span>
+            <span className="text-pos-action">Hapsay</span>
+          </p>
+          <p className="mt-1 text-[0.7rem] font-semibold tracking-[0.25em] text-brand">
+            POS SYSTEM
+          </p>
         </div>
       </SidebarHeader>
 
@@ -58,7 +61,7 @@ export function AppSidebar() {
                             asChild
                             isActive={active}
                             tooltip={module.title}
-                            className="h-10 gap-3 px-3 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground md:h-9"
+                            className="h-10 gap-3 px-3 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground md:h-9"
                           >
                             <Link
                               to={module.to}
@@ -78,6 +81,17 @@ export function AppSidebar() {
           ))}
         </nav>
       </SidebarContent>
+
+      {canOpen(access, "point-of-sale", shownRole) && (
+        <SidebarFooter className="border-t border-sidebar-border group-data-[collapsible=icon]:hidden">
+          <p className="truncate px-1 text-sm font-semibold">{access.fullName}</p>
+          <Button asChild className="h-11 w-full">
+            <Link to="/point-of-sale" onClick={() => setOpenMobile(false)}>
+              New Sale
+            </Link>
+          </Button>
+        </SidebarFooter>
+      )}
     </Sidebar>
   );
 }

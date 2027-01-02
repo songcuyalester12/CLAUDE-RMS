@@ -121,6 +121,8 @@ export interface DashboardData {
   trend: TrendPoint[];
   trendUnit: "day" | "week";
   trendRange: { from: string; to: string };
+  /** The last seven days. */
+  week: TrendPoint[];
   months: MonthPoint[];
   topItems: MenuItemSales[];
   alerts: DashboardAlert[];
