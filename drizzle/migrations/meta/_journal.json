@@ -330,6 +330,13 @@
       "when": 1798638176607,
       "tag": "0046_category_layout",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798638176608,
+      "tag": "0047_order_move_fixes",
+      "breakpoints": true
     }
   ]
 }

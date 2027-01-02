@@ -10,6 +10,8 @@ export interface Serving {
   /** The kitchen marked it ready. */
   ready?: boolean;
   note?: string | null;
+  /** False when its category is not shown on the Kitchen Screen. */
+  inKitchen?: boolean;
   /** The serving this one is an extra for. */
   parentId?: string | null;
   /** The flavors chosen for a bundle: their names, and what to send to order the same again. */

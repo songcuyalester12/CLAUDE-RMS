@@ -349,7 +349,9 @@ export function OrderScreen({
                         : group.ready
                           ? ", ready"
                           : group.sent
-                            ? ", sent to kitchen"
+                            ? group.inKitchen === false
+                              ? ", not shown in kitchen"
+                              : ", sent to kitchen"
                             : ""}
                     </span>
                     {group.parentId && (

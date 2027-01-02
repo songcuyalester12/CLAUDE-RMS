@@ -92,6 +92,7 @@ const orderSchema = z.object({
       sent: z.boolean(),
       cancelled: z.boolean(),
       ready: z.boolean(),
+      inKitchen: z.boolean().default(true),
       note: z.string().nullable(),
       parentId: z.string().nullable(),
       choices: z.array(z.string()).default([]),
