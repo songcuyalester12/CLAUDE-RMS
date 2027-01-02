@@ -1,4 +1,3 @@
-import { DemoNotice } from "@/components/shared/demo-notice";
 import { formatLongDay } from "@/lib/dates";
 import { AlertsPanel } from "./components/alerts-panel";
 import { BestSellers } from "./components/best-sellers";
@@ -29,7 +28,11 @@ export function DashboardPage({ data, onSearchChange }: DashboardPageProps) {
         <DashboardFilters data={data} onSearchChange={onSearchChange} />
       </div>
 
-      <DemoNotice />
+      {data.payrollHidden && (
+        <p className="rounded-lg border bg-accent px-4 py-3 text-sm">
+          Staff pay is only shown to the owner, so expenses and profit here do not include it.
+        </p>
+      )}
       <SalesSummary data={data} />
       <PeriodSummary data={data} />
       <RevenueBreakdown data={data} />

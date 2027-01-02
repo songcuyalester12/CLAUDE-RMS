@@ -66,9 +66,27 @@ describe("dashboard figures", () => {
   });
 
   it("adds the branches up to the all-branches total", () => {
-    const total = (id?: string) =>
-      getDashboardData(id ? { branch: id } : {}, branches, "2026-12-30").period.netSales;
+    const source = {
+      records: ["a", "b"].map((branchId) => ({ ...record, branchId, day: "2026-12-30" })),
+      topItems: ["a", "b"].map((branchId) => ({
+        branchId,
+        name: "Halo-halo",
+        quantity: 2,
+        sales: 200,
+      })),
+      pending: [{ branchId: "b", count: 3, amount: 900 }],
+      alerts: [],
+      payrollHidden: false,
+    };
+    const data = (id?: string) =>
+      getDashboardData(id ? { branch: id } : {}, branches, source, "2026-12-30");
+    const total = (id?: string) => data(id).period.netSales;
+    expect(total("a")).toBeGreaterThan(0);
     expect(total("a") + total("b")).toBe(total());
+    // The same dish sold in two branches is one line when both are shown.
+    expect(data().topItems).toEqual([{ name: "Halo-halo", quantity: 4, sales: 400 }]);
+    expect(data("a").pendingPurchases).toEqual({ count: 0, amount: 0 });
+    expect(data("b").pendingPurchases).toEqual({ count: 3, amount: 900 });
   });
 
   it("uses the Manila calendar day and pesos", () => {

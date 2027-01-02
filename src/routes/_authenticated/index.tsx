@@ -1,9 +1,11 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import { useAccess } from "@/features/access/access-context";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
-import { getDashboardData } from "@/features/dashboard/dashboard-service";
+import { dashboardQuery, getDashboardData } from "@/features/dashboard/dashboard-service";
+import { EmptyNote } from "@/components/shared/page-intro";
 import type { DashboardSearch } from "@/lib/date-range";
 import { moduleHead } from "@/lib/page-head";
 
@@ -24,7 +26,12 @@ function Dashboard() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { access } = useAccess();
-  const data = useMemo(() => getDashboardData(search, access.branches), [search, access.branches]);
+  const source = useQuery({ ...dashboardQuery(search), placeholderData: keepPreviousData });
+  const data = useMemo(
+    () => source.data && getDashboardData(search, access.branches, source.data),
+    [search, access.branches, source.data],
+  );
+  if (!data) return <EmptyNote>{source.error?.message ?? "Loading…"}</EmptyNote>;
   return (
     <DashboardPage
       data={data}

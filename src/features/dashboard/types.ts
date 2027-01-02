@@ -21,7 +21,7 @@ export interface DashboardBranch {
   wastageLimitPct: number;
 }
 
-/** One branch on one day. The database version of the dashboard only has to supply these. */
+/** One branch on one day, as the database adds it up. */
 export interface DailyRecord {
   day: string;
   branchId: string;
@@ -63,13 +63,6 @@ export interface Totals {
   cancelledCount: number;
   voidedCount: number;
   voidedValue: number;
-}
-
-export interface PurchaseRequest {
-  id: string;
-  branchId: string;
-  item: string;
-  amount: number;
 }
 
 export type AlertLevel = "urgent" | "warning" | "info";
@@ -131,4 +124,6 @@ export interface DashboardData {
   months: MonthPoint[];
   topItems: MenuItemSales[];
   alerts: DashboardAlert[];
+  /** True for people who may not see what staff are paid. */
+  payrollHidden: boolean;
 }

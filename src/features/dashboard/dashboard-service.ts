@@ -1,3 +1,6 @@
+import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+
 import { ALL_BRANCHES } from "@/config/business";
 import { branchLabel, type AccessBranch } from "@/features/access/access";
 import {
@@ -9,22 +12,97 @@ import {
   shiftMonth,
   startOfMonth,
 } from "@/lib/dates";
+import { call } from "@/lib/database";
 import { resolveRange, type DashboardSearch } from "@/lib/date-range";
-import { demoAlerts, demoPurchaseRequests, demoRecords, demoTopItems } from "./demo-data";
 import { between, change, summarize, trendPoints } from "./metrics";
-import type { DashboardBranch, DashboardData, MonthPoint } from "./types";
+import type { DashboardBranch, DashboardData, MenuItemSales, MonthPoint } from "./types";
 
 const MONTHS_SHOWN = 12;
 const MIN_TREND_DAYS = 7;
 const MAX_DAILY_POINTS = 45;
 
-/**
- * Everything the dashboard shows, in one call. This is the seam for the database:
- * swap the demo reads below for queries and keep the returned shape.
- */
+const amount = z.coerce.number();
+const sourceSchema = z.object({
+  records: z.array(
+    z.object({
+      day: z.string(),
+      branchId: z.string(),
+      grossSales: amount,
+      discounts: amount,
+      refunds: amount,
+      taxes: amount,
+      expenses: z.object({
+        ingredients: amount,
+        payroll: amount,
+        rent: amount,
+        utilities: amount,
+        supplies: amount,
+        other: amount,
+      }),
+      wastageCost: amount,
+      cashShortage: amount,
+      inventoryDiscrepancyItems: amount,
+      inventoryDiscrepancyCost: amount,
+      cancelledCount: amount,
+      voidedCount: amount,
+      voidedValue: amount,
+    }),
+  ),
+  topItems: z.array(
+    z.object({ branchId: z.string(), name: z.string(), quantity: amount, sales: amount }),
+  ),
+  pending: z.array(z.object({ branchId: z.string(), count: amount, amount })),
+  alerts: z.array(
+    z.object({
+      id: z.string(),
+      branchId: z.string(),
+      level: z.enum(["urgent", "warning", "info"]),
+      kind: z.string(),
+      detail: z.string(),
+      when: z.string(),
+      moduleId: z.enum(["inventory", "point-of-sale", "purchasing"]),
+    }),
+  ),
+  payrollHidden: z.boolean(),
+});
+export type DashboardSource = z.infer<typeof sourceSchema>;
+
+const earliest = (today: string) => shiftMonth(today, -MONTHS_SHOWN);
+
+/** A year of figures, and the best sellers of the chosen dates. */
+export function dashboardQuery(search: DashboardSearch, today: string = manilaToday()) {
+  const from = earliest(today);
+  const range = resolveRange(search, today, from);
+  return queryOptions({
+    queryKey: ["pos", "dashboard", today, range.from, range.to],
+    queryFn: async () =>
+      sourceSchema.parse(
+        await call("dashboard_data", {
+          _from: from,
+          _to: today,
+          _top_from: range.from,
+          _top_to: range.to,
+        }),
+      ),
+  });
+}
+
+function bestSellers(items: DashboardSource["topItems"]): MenuItemSales[] {
+  const byName = new Map<string, MenuItemSales>();
+  for (const { name, quantity, sales } of items) {
+    const known = byName.get(name) ?? { name, quantity: 0, sales: 0 };
+    byName.set(name, { name, quantity: known.quantity + quantity, sales: known.sales + sales });
+  }
+  return [...byName.values()]
+    .sort((a, b) => b.quantity - a.quantity || b.sales - a.sales)
+    .slice(0, 6);
+}
+
+/** Everything the dashboard shows, for the branches and dates chosen. */
 export function getDashboardData(
   search: DashboardSearch,
   accessBranches: AccessBranch[],
+  source: DashboardSource,
   today: string = manilaToday(),
 ): DashboardData {
   const active = accessBranches.filter((branch) => branch.isActive);
@@ -41,9 +119,9 @@ export function getDashboardData(
   const inBranch = (item: { branchId: string }) =>
     shown.some((branch) => branch.id === item.branchId);
 
-  const earliestDay = shiftMonth(today, -MONTHS_SHOWN);
+  const earliestDay = earliest(today);
   const range = resolveRange(search, today, earliestDay);
-  const records = demoRecords(shown, earliestDay, today);
+  const records = source.records.filter(inBranch);
 
   const totalsFor = (from: string, to: string) => summarize(between(records, from, to));
 
@@ -78,7 +156,7 @@ export function getDashboardData(
     });
   }
 
-  const pending = demoPurchaseRequests.filter(inBranch);
+  const pending = source.pending.filter(inBranch);
 
   return {
     today,
@@ -98,8 +176,8 @@ export function getDashboardData(
     expensesChange: previous && change(period.totalExpenses, previous.totalExpenses),
     profitChange: previous && change(period.operatingProfit, previous.operatingProfit),
     pendingPurchases: {
-      count: pending.length,
-      amount: pending.reduce((total, request) => total + request.amount, 0),
+      count: pending.reduce((total, waiting) => total + waiting.count, 0),
+      amount: pending.reduce((total, waiting) => total + waiting.amount, 0),
     },
     trend: trendPoints(
       records,
@@ -110,7 +188,8 @@ export function getDashboardData(
     trendUnit: weekly ? "week" : "day",
     trendRange: { from: trendFrom < earliestDay ? earliestDay : trendFrom, to: range.to },
     months,
-    topItems: demoTopItems(between(records, range.from, range.to)),
-    alerts: demoAlerts(records, shown, today).filter(inBranch),
+    topItems: bestSellers(source.topItems.filter(inBranch)),
+    alerts: source.alerts.filter(inBranch),
+    payrollHidden: source.payrollHidden,
   };
 }

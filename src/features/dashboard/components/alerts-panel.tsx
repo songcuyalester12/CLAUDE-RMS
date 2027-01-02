@@ -15,7 +15,7 @@ const levels: Record<AlertLevel, { icon: LucideIcon; label: string; className: s
 export function AlertsPanel({ data }: { data: DashboardData }) {
   const { alerts, branches } = data;
   return (
-    <Panel title="Recent alerts" description="Sample alerts. Tap one to open its page.">
+    <Panel title="Alerts" description="What needs attention now. Tap one to open its page.">
       {alerts.length === 0 && <p className="text-muted-foreground">No alerts for this branch.</p>}
       <ul className="-my-1 divide-y">
         {alerts.map((alert) => {

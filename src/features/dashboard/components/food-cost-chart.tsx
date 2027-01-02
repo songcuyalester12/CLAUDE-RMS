@@ -55,7 +55,8 @@ export function FoodCostChart({ data }: { data: DashboardData }) {
             dataKey="foodCostPct"
             stroke="var(--chart-1)"
             strokeWidth={2.5}
-            dot={false}
+            // A day with sales on both sides draws a line; a lone day needs a dot to be seen.
+            dot={{ r: 2.5 }}
             isAnimationActive={false}
           />
         </LineChart>
