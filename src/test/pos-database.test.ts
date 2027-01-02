@@ -577,6 +577,26 @@ describe("review fixes", () => {
   });
 });
 
+describe("dish photos on the cashier screen", () => {
+  it("gives the cashier the photo of a dish, or nothing when it has none", async () => {
+    const plain = await menuItem("Plain", 50);
+    const pictured = await menuItem("Pictured", 60);
+    await db.query("update public.menu_items set image_path = $1 where id = $2", [
+      `${RESTAURANT}/halo.jpg`,
+      pictured.id,
+    ]);
+    const menu = await call<{ sizeId: string; imagePath: string | null }[]>(
+      "cashier",
+      "pos_menu",
+      BRUNCH,
+    );
+    expect(menu.find((row) => row.sizeId === plain.size)!.imagePath).toBeNull();
+    expect(menu.find((row) => row.sizeId === pictured.size)!.imagePath).toBe(
+      `${RESTAURANT}/halo.jpg`,
+    );
+  });
+});
+
 describe("how many are left", () => {
   type Row = { sizeId: string; left: number | null; leftTakeout: number | null };
   const left = async (item: Item) =>

@@ -15,14 +15,17 @@ export function PaymentDialog({
   order,
   open,
   onClose,
+  method,
 }: {
   order: Order;
   open: boolean;
   onClose: () => void;
+  /** Chosen on the order panel before opening. */
+  method?: Method | undefined;
 }) {
   return (
     <FormDialog title={`Payment for ${order.reference}`} open={open} onClose={onClose}>
-      {(close) => <PaymentForm order={order} close={close} />}
+      {(close) => <PaymentForm order={order} close={close} method={method} />}
     </FormDialog>
   );
 }
@@ -34,9 +37,9 @@ interface Part {
   received: string;
   reference: string;
 }
-const newPart = (amount = ""): Part => ({
+const newPart = (amount = "", method: Method = "cash"): Part => ({
   key: crypto.randomUUID(),
-  method: "cash",
+  method,
   amount,
   received: "",
   reference: "",
@@ -126,12 +129,20 @@ function PartFields({
 const complete = (holder: Cardholder) =>
   holder.name.trim().length >= 2 && holder.idNumber.trim().length >= 3 && holder.lineIds.length > 0;
 
-function PaymentForm({ order, close }: { order: Order; close: () => void }) {
+function PaymentForm({
+  order,
+  close,
+  method,
+}: {
+  order: Order;
+  close: () => void;
+  method?: Method | undefined;
+}) {
   const pay = useRecordAction(payOrder);
   const lines = order.lines.filter((line) => !line.cancelled);
   const [holders, setHolders] = useState<Cardholder[]>([]);
   // One part is a normal payment; more parts share the bill. An empty amount means the whole total.
-  const [parts, setParts] = useState<Part[]>([newPart()]);
+  const [parts, setParts] = useState<Part[]>([newPart("", method)]);
   const [problem, setProblem] = useState<string | null>(null);
   // An unfinished cardholder blocks payment, so a discount is never dropped without notice.
   const unfinished = !holders.every(complete);

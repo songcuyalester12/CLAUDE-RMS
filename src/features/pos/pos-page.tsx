@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-import { EmptyNote, PageIntro } from "@/components/shared/page-intro";
+import { BrandMark } from "@/components/layout/brand-mark";
+import { EmptyNote } from "@/components/shared/page-intro";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useSidebar } from "@/components/ui/sidebar";
 import { formatDateTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { pesoExact } from "@/lib/format";
 import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
@@ -43,6 +48,23 @@ export function PosPage() {
   const shift = useQuery({ ...shiftQuery(branchId), enabled: branchId !== "" && can("pos.pay") });
   const setup = useQuery({ ...setupQuery(branchId), enabled: branchId !== "" });
   const requests = useQuery({ ...requestsQuery(branchId), enabled: branchId !== "" });
+  const [search, setSearch] = useState("");
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date().toISOString()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // The cashier needs the width, so the menu folds to icons here and opens again on leaving.
+  const sidebar = useSidebar();
+  const menu = useRef(sidebar);
+  menu.current = sidebar;
+  useEffect(() => {
+    const wasOpen = menu.current.open;
+    menu.current.setOpen(false);
+    return () => menu.current.setOpen(wasOpen);
+  }, []);
+
   const [startTable, setStartTable] = useState<string | undefined>(undefined);
 
   // Dishes picked but not saved would be lost by opening another order, so ask first.
@@ -88,13 +110,49 @@ export function PosPage() {
 
   return (
     <div className="space-y-4">
-      <PageIntro title="Point of Sale">
-        <PrinterButton counter />
-        {can("pos.manage") && <RestockSettings branchId={branchId} />}
-        <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
-          New order
-        </Button>
-      </PageIntro>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-3">
+        <h1 className="sr-only">Point of Sale</h1>
+        <div className="flex items-center gap-2">
+          <BrandMark className="size-12" />
+          <p className="text-2xl leading-none font-bold" aria-hidden="true">
+            <span className="text-brand">Ka</span>
+            <span className="text-pos-action">Hapsay</span>
+            <span className="block text-xs font-medium tracking-widest text-muted-foreground">
+              POS SYSTEM
+            </span>
+          </p>
+        </div>
+        <div className="relative min-w-52 flex-1">
+          <Search
+            className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Search dish name"
+            className="h-11 bg-card pl-9 text-base"
+            placeholder="Search dish name…"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setView("order");
+            }}
+          />
+        </div>
+        <div className="ml-auto flex flex-col items-end gap-2">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{formatDateTime(now)}</span> •{" "}
+            {access.fullName}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <PrinterButton counter />
+            {can("pos.manage") && <RestockSettings branchId={branchId} />}
+            <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
+              <Plus aria-hidden="true" /> New order
+            </Button>
+          </div>
+        </div>
+      </div>
       {branches.length > 1 && (
         <div className="max-w-xs">
           <SelectField
@@ -113,17 +171,20 @@ export function PosPage() {
           />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1 border-b">
         {tabs.map((tab) => (
-          <Button
+          <button
             key={tab.id}
-            variant={view === tab.id ? "default" : "outline"}
-            className="h-11"
+            type="button"
+            className={cn(
+              "h-11 border-b-4 border-transparent px-4 text-sm font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+              view === tab.id && "border-brand font-bold text-brand",
+            )}
             aria-pressed={view === tab.id}
             onClick={() => setView(tab.id)}
           >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
 
@@ -138,6 +199,7 @@ export function PosPage() {
           onUnsaved={setUnsaved}
           onOpen={show}
           startTable={startTable}
+          search={search}
         />
       </div>
       {view === "list" &&

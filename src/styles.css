@@ -45,6 +45,9 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-pos-action: var(--pos-action);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -95,6 +98,10 @@
   --primary: oklch(0.71 0.175 50);
   --primary-foreground: oklch(0.2 0.01 60);
   --brand-text: oklch(0.52 0.15 45);
+  /* The logo's green and a deeper orange, for the cashier screen. */
+  --brand: oklch(0.52 0.1 175);
+  --brand-soft: oklch(0.96 0.025 175);
+  --pos-action: oklch(0.62 0.17 50);
   --secondary: oklch(0.94 0.002 60);
   --secondary-foreground: oklch(0.25 0.006 60);
   --muted: oklch(0.94 0.002 60);

@@ -18,6 +18,8 @@ const menuSchema = z.array(
     itemId: z.string(),
     name: z.string(),
     sizeName: z.string(),
+    // Defaults keep the screen working until the database is updated.
+    imagePath: z.string().nullable().default(null),
     category: z.string(),
     price: z.number(),
     regularPrice: z.number().nullable(),
