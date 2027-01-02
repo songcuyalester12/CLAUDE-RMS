@@ -4,6 +4,7 @@ import { BestSellers } from "./components/best-sellers";
 import { DailySalesChart, MonthlySalesChart } from "./components/sales-charts";
 import { DashboardFilters } from "./components/dashboard-filters";
 import { ExpenseBreakdown } from "./components/expense-breakdown";
+import { ItemsSold } from "./components/items-sold";
 import { FoodCostChart } from "./components/food-cost-chart";
 import { LeakagePanel } from "./components/leakage-panel";
 import { PeriodSummary } from "./components/period-summary";
@@ -34,6 +35,7 @@ export function DashboardPage({ data, onSearchChange }: DashboardPageProps) {
         </p>
       )}
       <SalesSummary data={data} />
+      <ItemsSold data={data} />
       <PeriodSummary data={data} />
       <RevenueBreakdown data={data} />
 

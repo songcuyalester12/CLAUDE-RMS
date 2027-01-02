@@ -1,11 +1,11 @@
 /** Type how many of each bill and coin; the total fills the counted amount and can be printed. */
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-context";
+import { BrowserSlip, printBrowserSlip } from "@/features/printing/browser-slip";
 import { print, usePrinter } from "@/features/printing/printer";
 import { pesoExact } from "@/lib/format";
 import { countSlip, countTotal, denominationName, denominations, type Counts } from "./money-count";
@@ -47,12 +47,7 @@ export function MoneyCounter({
       void print(rows).catch((error: Error) => toast.error(error.message));
       return;
     }
-    // Only this slip goes on the paper, not a report that is also on the page.
-    document.body.dataset["print"] = "count";
-    window.addEventListener("afterprint", () => delete document.body.dataset["print"], {
-      once: true,
-    });
-    window.print();
+    printBrowserSlip();
   }
 
   if (!open) {
@@ -104,40 +99,7 @@ export function MoneyCounter({
       >
         Print money count
       </Button>
-      {total > 0 &&
-        createPortal(
-          <div className="print-slip count-slip">
-            {rows.map((row, index) =>
-              row === "rule" ? (
-                <hr key={index} />
-              ) : "left" in row ? (
-                <p
-                  key={index}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontWeight: row.bold ? 700 : 400,
-                  }}
-                >
-                  <span>{row.left}</span>
-                  <span>{row.right}</span>
-                </p>
-              ) : (
-                <p
-                  key={index}
-                  style={{
-                    textAlign: row.center ? "center" : "left",
-                    fontWeight: row.bold ? 700 : 400,
-                    minHeight: "1.2em",
-                  }}
-                >
-                  {row.text}
-                </p>
-              ),
-            )}
-          </div>,
-          document.body,
-        )}
+      {total > 0 && <BrowserSlip rows={rows} />}
     </div>
   );
 }

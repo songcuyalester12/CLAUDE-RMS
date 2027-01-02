@@ -165,3 +165,31 @@ it("keeps staff pay from a manager, and everything from a cashier", async () => 
 it("shows a manager only their own branch", async () => {
   expect((await load("otherManager")).records).toEqual([]);
 });
+
+it("counts units and sales per item and cashier for the items sold box", async () => {
+  const rows = async (person: Person, from = "2026-03-10", to = "2026-03-10") => {
+    const [row] = await runAs<{ result: unknown[] }>(
+      db,
+      person,
+      "select public.items_sold($1::date, $2::date) as result",
+      [from, to],
+    );
+    return row!.result;
+  };
+  // The cancelled sale is left out.
+  expect(await rows("manager")).toEqual([
+    {
+      branchId: BRUNCH,
+      cashierId: people.cashier,
+      cashier: expect.any(String),
+      category: "Drinks",
+      item: "Halo-halo",
+      quantity: 1,
+      sales: 1120,
+    },
+  ]);
+  expect(await rows("owner", "2026-03-11", "2026-03-11")).toEqual([]);
+  expect(await rows("otherManager")).toEqual([]);
+  await expect(rows("cashier")).rejects.toThrow("not_allowed");
+  await expect(rows("owner", "2026-01-01", "2026-03-10")).rejects.toThrow("date_range");
+});
