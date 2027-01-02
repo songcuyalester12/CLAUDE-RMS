@@ -191,13 +191,8 @@ export const modules = [
     title: "Cash Reconciliation",
     group: "Finance",
     icon: HandCoins,
-    summary: "Compare counted cash with recorded sales at the end of each shift.",
-    planned: [
-      "Record opening cash and closing count by bill and coin",
-      "Compare cash, card and e-wallet totals with sales",
-      "Show shortages and overages per cashier",
-      "Require a manager to confirm each closing",
-    ],
+    summary: "Compare counted money with recorded sales for each day.",
+    planned: [],
   },
   {
     id: "reports",
