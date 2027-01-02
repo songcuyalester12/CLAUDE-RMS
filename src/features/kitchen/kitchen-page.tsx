@@ -9,6 +9,7 @@ import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
 import { PrinterButton } from "@/features/printing/printer-button";
 import { useKitchenPrinting } from "@/features/printing/use-kitchen-printing";
+import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { StaleNote } from "@/features/pos/stale-note";
 import { useRecordAction } from "@/lib/database";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ export function KitchenPage() {
         )}
         <PrinterButton />
         {can("pos.manage") && <StationDialog branchId={branchId} />}
+        {can("pos.manage") && <RestockSettings branchId={branchId} />}
       </PageIntro>
       {branches.length > 1 && (
         <div className="max-w-xs">
@@ -109,6 +111,8 @@ export function KitchenPage() {
         )}
       </div>
       {board.error && board.data && <StaleNote />}
+
+      <RestockList key={branchId} branchId={branchId} station="kitchen" />
 
       {!board.data ? (
         <EmptyNote>{board.error?.message ?? "Loading…"}</EmptyNote>

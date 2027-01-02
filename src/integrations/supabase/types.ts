@@ -2823,6 +2823,28 @@ export type Database = {
       loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json }
       loyalty_order: { Args: { _order_id: string }; Returns: Json }
       loyalty_attach: { Args: { _order_id: string; _member_id: string | null }; Returns: undefined }
+      restock_list: {
+        Args: {
+          _branch_id: string
+          _station: string
+        }
+        Returns: Json
+      }
+      restock_setup: {
+        Args: {
+          _branch_id: string
+        }
+        Returns: Json
+      }
+      restock_save: {
+        Args: {
+          _branch_id: string
+          _ingredient_id: string
+          _station: string
+          _minimum: number
+        }
+        Returns: undefined
+      }
       dashboard_data: {
         Args: {
           _from: string

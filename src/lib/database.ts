@@ -90,6 +90,7 @@ const messages: Record<string, string> = {
   too_late: "A stamp can only be added on the day the order was paid.",
   not_enough_stamps: "This card does not have enough stamps yet.",
   reward_not_on_order: "That item cannot be made free. Open the loyalty card again.",
+  station_invalid: "Choose Kitchen or Cashier.",
   facebook_invalid: "Enter your Facebook page link, like facebook.com/yourstore.",
   promo_text: "Write a title and a message.",
   promo_photo: "This picture is too big. Choose another.",
@@ -219,6 +220,7 @@ export function useRecordAction<Input, Output>(run: (input: Input) => Promise<Ou
           "loyalty",
           "loyalty-promos",
           "loyalty-facebook",
+          "restock",
         ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       ),
   });

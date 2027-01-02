@@ -9,6 +9,7 @@ import { pesoExact } from "@/lib/format";
 import { branchLabel } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
 import { PrinterButton } from "@/features/printing/printer-button";
+import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
@@ -89,6 +90,7 @@ export function PosPage() {
     <div className="space-y-4">
       <PageIntro title="Point of Sale">
         <PrinterButton counter />
+        {can("pos.manage") && <RestockSettings branchId={branchId} />}
         <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
           New order
         </Button>
@@ -124,6 +126,8 @@ export function PosPage() {
           </Button>
         ))}
       </div>
+
+      <RestockList key={branchId} branchId={branchId} station="counter" />
 
       {/* Kept while another tab is open, so dishes not yet saved are not lost. */}
       <div hidden={view !== "order"}>
