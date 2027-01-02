@@ -35,13 +35,13 @@ export function JoinPage({ token }: { token: string }) {
       </main>
     );
   }
-  const { restaurant, needed, minimum, reward } = info.data;
+  const { restaurant, needed, minimum, rewards } = info.data;
   return (
     <main className="mx-auto max-w-md space-y-4 p-4">
       <h1 className="text-2xl font-semibold">{restaurant} loyalty card</h1>
       <p>
-        Get 1 stamp for each order of {pesoExact(minimum)} or more. Collect {needed} stamps and get{" "}
-        {reward ?? "a reward"} free.
+        Get 1 stamp for each order of {pesoExact(minimum)} or more. Collect {needed} stamps and get
+        one of these free: {rewards.join(", ")}.
       </p>
       <form
         className="space-y-4"

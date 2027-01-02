@@ -8,6 +8,8 @@ import { BRUNCH, createTestDatabase, people, RESTAURANT, runAs, type Person } fr
 
 let db: PGlite;
 let size: string;
+let leche: string;
+let adobo: string;
 let token: string;
 
 async function call<T = Record<string, unknown>>(
@@ -27,7 +29,12 @@ async function direct(sql: string, params: unknown[]) {
 }
 
 /** An order written straight in, with one line per price. */
-async function order(status: "open" | "paid", prices: number[], branch = BRUNCH) {
+async function order(
+  status: "open" | "paid",
+  prices: number[],
+  sizes: string[] = [],
+  branch = BRUNCH,
+) {
   const id = randomUUID();
   const total = prices.reduce((sum, price) => sum + price, 0);
   const paid = status === "paid";
@@ -42,7 +49,7 @@ async function order(status: "open" | "paid", prices: number[], branch = BRUNCH)
     lines.push(line);
     await direct(
       "insert into public.pos_order_lines (id, order_id, branch_id, size_id, price, is_combo) values ($1,$2,$3,$4,$5,false)",
-      [line, id, branch, size, price],
+      [line, id, branch, sizes[lines.length - 1] ?? size, price],
     );
   }
   return { id, lines };
@@ -63,7 +70,7 @@ async function stamped(member: string, amount = 250) {
 }
 
 const settings = (on: boolean, minimum = 200, needed = 3) =>
-  call<string | null>("manager", "loyalty_save", BRUNCH, on, minimum, needed, size);
+  call<string | null>("manager", "loyalty_save", BRUNCH, on, minimum, needed, [size, leche]);
 
 beforeAll(async () => {
   db = await createTestDatabase();
@@ -72,16 +79,22 @@ beforeAll(async () => {
     "insert into public.menu_categories (id, restaurant_id, name) values ($1,$2,'Drinks')",
     [category, RESTAURANT],
   );
-  const item = randomUUID();
-  size = randomUUID();
-  await db.query(
-    "insert into public.menu_items (id, restaurant_id, category_id, kind, name, code, dine_in, takeout) values ($1,$2,$3,'dish','Halo-halo','MI-1',true,true)",
-    [item, RESTAURANT, category],
-  );
-  await db.query(
-    "insert into public.menu_item_sizes (id, menu_item_id, name, position) values ($1,$2,'Regular',0)",
-    [size, item],
-  );
+  const dish = async (name: string, code: string) => {
+    const item = randomUUID();
+    const id = randomUUID();
+    await db.query(
+      "insert into public.menu_items (id, restaurant_id, category_id, kind, name, code, dine_in, takeout) values ($1,$2,$3,'dish',$4,$5,true,true)",
+      [item, RESTAURANT, category, name, code],
+    );
+    await db.query(
+      "insert into public.menu_item_sizes (id, menu_item_id, name, position) values ($1,$2,'Regular',0)",
+      [id, item],
+    );
+    return id;
+  };
+  size = await dish("Halo-halo", "MI-1");
+  leche = await dish("Leche Flan", "MI-2");
+  adobo = await dish("Adobo", "MI-3");
 }, 60_000);
 
 beforeEach(async () => {
@@ -97,7 +110,7 @@ it("lets a customer join without a login and see an empty card", async () => {
     name: "Maria",
     stamps: 0,
     needed: 3,
-    reward: "Halo-halo",
+    rewards: ["Halo-halo", "Leche Flan"],
     minimum: 200,
   });
 });
@@ -165,32 +178,41 @@ it("makes the reward line free when the card is full, and gives the stamps back 
   await stamped(member.id);
   await stamped(member.id);
   const early = await order("open", [90]);
-  await expect(call("cashier", "loyalty_redeem", early.id, member.id)).rejects.toThrow(
-    "not_enough_stamps",
-  );
+  await expect(
+    call("cashier", "loyalty_redeem", early.id, member.id, early.lines[0]),
+  ).rejects.toThrow("not_enough_stamps");
   await stamped(member.id);
   const treat = await order("open", [90, 90]);
-  await call("cashier", "loyalty_redeem", treat.id, member.id);
+  await call("cashier", "loyalty_redeem", treat.id, member.id, treat.lines[0]);
   const quote = await call<{ total: number }>("cashier", "quote_pos_order", treat.id, "[]");
   expect(Number(quote.total)).toBe(90);
   expect(await card(member.card)).toMatchObject({ stamps: 0 });
   const second = await order("open", [90]);
-  await expect(call("cashier", "loyalty_redeem", second.id, member.id)).rejects.toThrow(
-    "not_enough_stamps",
-  );
+  await expect(
+    call("cashier", "loyalty_redeem", second.id, member.id, second.lines[0]),
+  ).rejects.toThrow("not_enough_stamps");
   await direct("update public.pos_order_lines set cancelled_at = now() where order_id = $1", [
     treat.id,
   ]);
   expect(await card(member.card)).toMatchObject({ stamps: 3 });
 });
 
-it("asks for the free item to be on the order first", async () => {
+it("frees the choice the cashier taps, and nothing outside the list", async () => {
   const member = await join("09171234567");
   for (let i = 0; i < 3; i++) await stamped(member.id);
-  const empty = await order("open", []);
-  await expect(call("cashier", "loyalty_redeem", empty.id, member.id)).rejects.toThrow(
-    "reward_not_on_order",
+  const treat = await order("open", [120, 90, 70], [adobo, size, leche]);
+  const state = await call<{ eligible: { lineId: string; name: string; price: number }[] }>(
+    "cashier",
+    "loyalty_order",
+    treat.id,
   );
+  expect(state.eligible.map((item) => item.name)).toEqual(["Halo-halo", "Leche Flan"]);
+  await expect(
+    call("cashier", "loyalty_redeem", treat.id, member.id, treat.lines[0]),
+  ).rejects.toThrow("reward_not_on_order");
+  await call("cashier", "loyalty_redeem", treat.id, member.id, treat.lines[2]);
+  const quote = await call<{ total: number }>("cashier", "quote_pos_order", treat.id, "[]");
+  expect(Number(quote.total)).toBe(210);
 });
 
 it("finds a card by its code or mobile number, for staff of that restaurant only", async () => {
@@ -231,4 +253,10 @@ it("lets a customer delete the card and join again", async () => {
   await call("anonymous", "loyalty_leave", member.card);
   await expect(card(member.card)).rejects.toThrow("card_gone");
   await join("09171234567");
+});
+
+it("needs at least one free item, from this restaurant, to turn on", async () => {
+  const save = (ids: string[]) => call("manager", "loyalty_save", BRUNCH, true, 200, 3, ids);
+  await expect(save([])).rejects.toThrow("reward_required");
+  await expect(save([size, randomUUID()])).rejects.toThrow("not_found");
 });

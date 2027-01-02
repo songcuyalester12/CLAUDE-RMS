@@ -45,9 +45,17 @@ export function CardPage({ card }: { card: string }) {
         <Stamps stamps={data.stamps} needed={data.needed} />
         <p className="text-center font-semibold">
           {left > 0
-            ? `${left} more to get a free ${data.reward ?? "reward"}`
-            : `Your card is full! Ask for your free ${data.reward ?? "reward"}.`}
+            ? `${left} more to get a free item`
+            : "Your card is full! Tell the cashier which free item you want."}
         </p>
+        <div className="text-center">
+          <p className="text-sm font-medium">Choose one:</p>
+          <ul>
+            {data.rewards.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </div>
         <p className="text-center text-sm text-muted-foreground">
           1 stamp for each order of {pesoExact(data.minimum)} or more.
         </p>

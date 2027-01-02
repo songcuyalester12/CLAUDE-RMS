@@ -11,7 +11,7 @@ const cardSchema = z.object({
   stamps: z.number(),
   needed: z.number(),
   minimum: z.coerce.number(),
-  reward: z.string().nullable(),
+  rewards: z.array(z.string()),
   promoOk: z.boolean(),
 });
 export type Card = z.infer<typeof cardSchema>;
@@ -20,18 +20,19 @@ const infoSchema = cardSchema.pick({
   restaurant: true,
   needed: true,
   minimum: true,
-  reward: true,
+  rewards: true,
 });
 const orderSchema = z.object({
   on: z.boolean(),
   member: cardSchema.nullable(),
   rewardUsed: z.boolean(),
+  eligible: z.array(z.object({ lineId: z.string(), name: z.string(), price: z.coerce.number() })),
 });
 const adminSchema = z.object({
   joinToken: z.string().nullable(),
   minimum: z.coerce.number(),
   needed: z.number(),
-  rewardSizeId: z.string().nullable(),
+  rewardSizeIds: z.array(z.string()),
   rewards: z.array(z.object({ sizeId: z.string(), name: z.string() })),
   members: z.array(
     z.object({
@@ -97,22 +98,26 @@ export async function findCard(input: { branchId: string; text: string }) {
 }
 export const attachCard = (input: { orderId: string; memberId: string | null }) =>
   call("loyalty_attach", { _order_id: input.orderId, _member_id: input.memberId });
-export const redeemReward = (input: { orderId: string; memberId: string }) =>
-  call("loyalty_redeem", { _order_id: input.orderId, _member_id: input.memberId });
+export const redeemReward = (input: { orderId: string; memberId: string; lineId: string }) =>
+  call("loyalty_redeem", {
+    _order_id: input.orderId,
+    _member_id: input.memberId,
+    _line_id: input.lineId,
+  });
 
 export const saveProgram = (input: {
   branchId: string;
   on: boolean;
   minimum: number;
   needed: number;
-  rewardSizeId: string | null;
+  rewardSizeIds: string[];
 }) =>
   call("loyalty_save", {
     _branch_id: input.branchId,
     _on: input.on,
     _minimum: input.minimum,
     _needed: input.needed,
-    _reward_size_id: input.rewardSizeId,
+    _reward_size_ids: input.rewardSizeIds,
   });
 export const reissueCard = async (input: { branchId: string; memberId: string }) =>
   z

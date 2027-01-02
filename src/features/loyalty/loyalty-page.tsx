@@ -9,6 +9,7 @@ import { Panel } from "@/components/shared/panel";
 import { SearchBox } from "@/components/shared/search-box";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import {
@@ -66,7 +67,11 @@ function Settings({ branchId, data }: { branchId: string; data: Admin }) {
   const save = useRecordAction(saveProgram);
   const [minimum, setMinimum] = useState(String(data.minimum));
   const [needed, setNeeded] = useState(String(data.needed));
-  const [reward, setReward] = useState(data.rewardSizeId ?? "");
+  // Only items still on the menu, so a removed one can be saved without.
+  const [chosen, setChosen] = useState(() =>
+    data.rewardSizeIds.filter((id) => data.rewards.some((item) => item.sizeId === id)),
+  );
+  const [search, setSearch] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const on = data.joinToken !== null;
 
@@ -78,7 +83,7 @@ function Settings({ branchId, data }: { branchId: string; data: Admin }) {
         on: turnOn,
         minimum: Number(minimum),
         needed: Number(needed),
-        rewardSizeId: reward || null,
+        rewardSizeIds: chosen,
       })
       .then(() => toast.success("Saved."))
       .catch((error: Error) => setProblem(error.message));
@@ -117,12 +122,32 @@ function Settings({ branchId, data }: { branchId: string; data: Admin }) {
           value={needed}
           onChange={(event) => setNeeded(event.target.value)}
         />
-        <SelectField
-          label="Free item"
-          value={reward}
-          onChange={setReward}
-          options={data.rewards.map((item) => ({ value: item.sizeId, label: item.name }))}
-        />
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">
+            Free item choices ({chosen.length} ticked)
+          </legend>
+          <p className="text-sm text-muted-foreground">The customer picks one of these.</p>
+          <SearchBox value={search} onChange={setSearch} placeholder="Item name" />
+          <div className="max-h-64 overflow-y-auto rounded-md border px-3">
+            {data.rewards
+              .filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+              .map((item) => (
+                <label key={item.sizeId} className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    checked={chosen.includes(item.sizeId)}
+                    onCheckedChange={(value) =>
+                      setChosen((current) =>
+                        value === true
+                          ? [...current, item.sizeId]
+                          : current.filter((id) => id !== item.sizeId),
+                      )
+                    }
+                  />
+                  <span>{item.name}</span>
+                </label>
+              ))}
+          </div>
+        </fieldset>
         <FormError message={problem} />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" className="h-11" disabled={save.isPending}>

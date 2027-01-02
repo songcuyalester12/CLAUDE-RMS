@@ -7,6 +7,7 @@ import { FormDialog } from "@/components/shared/form-dialog";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
+import { pesoExact } from "@/lib/format";
 import {
   attachCard,
   findCard,
@@ -15,6 +16,8 @@ import {
   type Card,
 } from "./loyalty-service";
 import { ScanButton } from "./scan-button";
+
+type Eligible = { lineId: string; name: string; price: number };
 
 interface Props {
   orderId: string;
@@ -37,7 +40,14 @@ export function OrderLoyalty(props: Props) {
         </Button>
       }
     >
-      {() => <Panel {...props} member={member} rewardUsed={state.data.rewardUsed} />}
+      {() => (
+        <Panel
+          {...props}
+          member={member}
+          rewardUsed={state.data.rewardUsed}
+          eligible={state.data.eligible}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -49,7 +59,8 @@ function Panel({
   unsaved,
   member,
   rewardUsed,
-}: Props & { member: Card | null; rewardUsed: boolean }) {
+  eligible,
+}: Props & { member: Card | null; rewardUsed: boolean; eligible: Eligible[] }) {
   const attach = useRecordAction(attachCard);
   const redeem = useRecordAction(redeemReward);
   const search = useRecordAction(findCard);
@@ -113,20 +124,27 @@ function Panel({
       {full && !paid && (
         <>
           <p>
-            Card is full. Add one <strong>{member.reward}</strong> to the order, then press Redeem.
+            Card is full. Free item choices: <strong>{member.rewards.join(", ")}</strong>.
           </p>
-          <Button
-            className="h-11 w-full"
-            disabled={unsaved || redeem.isPending}
-            onClick={() =>
-              void redeem
-                .mutateAsync({ orderId, memberId: member.id })
-                .then(() => toast.success("The free item is now ₱0."))
-                .catch(failed)
-            }
-          >
-            Redeem free {member.reward}
-          </Button>
+          {eligible.length === 0 ? (
+            <p>Add the item the customer picked to the order, save it, then open this again.</p>
+          ) : (
+            eligible.map((item) => (
+              <Button
+                key={item.lineId}
+                className="h-auto min-h-11 w-full whitespace-normal"
+                disabled={unsaved || redeem.isPending}
+                onClick={() =>
+                  void redeem
+                    .mutateAsync({ orderId, memberId: member.id, lineId: item.lineId })
+                    .then(() => toast.success(`${item.name} is now free.`))
+                    .catch(failed)
+                }
+              >
+                Make {item.name} free ({pesoExact(item.price)})
+              </Button>
+            ))
+          )}
           {unsaved && (
             <p className="text-sm text-muted-foreground">
               Send or save the new items first, then redeem.
