@@ -2840,6 +2840,21 @@ export type Database = {
         Returns: undefined;
       };
       loyalty_claim_reject: { Args: { _id: string }; Returns: undefined };
+      record_staff_meal: {
+        Args: {
+          _id: string;
+          _branch_id: string;
+          _kind: string;
+          _who: string;
+          _lines: Json;
+          _amount: number;
+          _method: string;
+        };
+        Returns: undefined;
+      };
+      staff_meal_options: { Args: { _branch_id: string }; Returns: Json };
+      staff_meal_report: { Args: { _branch_id: string; _date: string }; Returns: Json };
+      cancel_staff_meal: { Args: { _id: string }; Returns: undefined };
       pos_day_check: { Args: { _branch_id: string; _date: string }; Returns: Json };
       save_pos_day_check: {
         Args: { _branch_id: string; _date: string; _lines: Json };

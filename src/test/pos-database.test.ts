@@ -857,3 +857,100 @@ describe("daily cash check", () => {
     await expect(call("cashier", "pos_day_check", BRUNCH, today)).rejects.toThrow();
   });
 });
+
+describe("staff meals", () => {
+  interface Report {
+    total: number;
+    entries: {
+      id: string;
+      kind: string;
+      who: string;
+      items: string[];
+      cost: number;
+      cancelled: boolean;
+    }[];
+  }
+  let today: string;
+  let rice: string;
+  let item: Item;
+  const report = () => call<Report>("manager", "staff_meal_report", BRUNCH, today);
+  const record = (
+    person: Person,
+    kind: string,
+    lines: unknown[] = [],
+    amount: number | null = null,
+    id: string = randomUUID(),
+  ) => call(person, "record_staff_meal", id, BRUNCH, kind, "All staff", lines, amount, "cash");
+
+  beforeEach(async () => {
+    await db.exec("delete from public.staff_meals; delete from public.expenses");
+    const [row] = await rows<{ d: string }>("select public.manila_today()::text as d");
+    today = row!.d;
+    rice = await ingredient("Rice", 10); // 50 pesos a kilo
+    item = await menuItem("Lugaw", 100);
+    await recipe(item, [{ ingredient_id: rice, quantity: 0.2 }]);
+  });
+
+  it("takes the recipe from stock for a dish from the menu, once", async () => {
+    const id = randomUUID();
+    await record("cashier", "menu", [{ size_id: item.size, quantity: 3 }], null, id);
+    await record("cashier", "menu", [{ size_id: item.size, quantity: 3 }], null, id);
+    expect(await onHand(rice)).toBe(9.4);
+    expect(await report()).toMatchObject({
+      total: 30,
+      entries: [
+        { kind: "menu", who: "All staff", items: ["3 x Lugaw"], cost: 30, cancelled: false },
+      ],
+    });
+  });
+
+  it("lets the cook type what was used, in any unit of the ingredient", async () => {
+    await record("kitchen", "ingredients", [{ ingredient_id: rice, quantity: 500, unit: "g" }]);
+    expect(await onHand(rice)).toBe(9.5);
+    expect((await report()).entries).toMatchObject([{ items: ["500 g Rice"], cost: 25 }]);
+    await expect(
+      record("kitchen", "ingredients", [{ ingredient_id: rice, quantity: 100, unit: "kg" }]),
+    ).rejects.toThrow("not_enough_stock");
+    expect(await onHand(rice)).toBe(9.5);
+  });
+
+  it("records money spent as an expense and leaves the stock alone", async () => {
+    await record("kitchen", "money", [], 300);
+    expect(await onHand(rice)).toBe(10);
+    expect(await rows("select amount::float as amount, note from public.expenses")).toEqual([
+      { amount: 300, note: "Staff meal: All staff" },
+    ]);
+    expect((await report()).total).toBe(300);
+  });
+
+  it("puts everything back when the manager cancels it", async () => {
+    await record("cashier", "menu", [{ size_id: item.size, quantity: 1 }]);
+    await record("cashier", "money", [], 100);
+    for (const entry of (await report()).entries) {
+      await call("manager", "cancel_staff_meal", entry.id);
+    }
+    expect(await onHand(rice)).toBe(10);
+    expect(await report()).toMatchObject({ total: 0 });
+    expect((await report()).entries.every((entry) => entry.cancelled)).toBe(true);
+    expect(await rows("select 1 from public.expenses where cancelled_at is null")).toEqual([]);
+  });
+
+  it("keeps costs and cancelling for the manager, and refuses other roles", async () => {
+    await record("cashier", "money", [], 100);
+    const options = await call<{ today: Record<string, unknown>[] }>(
+      "kitchen",
+      "staff_meal_options",
+      BRUNCH,
+    );
+    expect(options.today).toHaveLength(1);
+    expect(options.today[0]).not.toHaveProperty("cost");
+    await expect(call("cashier", "staff_meal_report", BRUNCH, today)).rejects.toThrow();
+    const [entry] = (await report()).entries;
+    await expect(call("kitchen", "cancel_staff_meal", entry!.id)).rejects.toThrow();
+    await expect(record("custodian", "money", [], 100)).rejects.toThrow("not_allowed");
+    const plain = await menuItem("Goto", 60);
+    await expect(record("cashier", "menu", [{ size_id: plain.size, quantity: 1 }])).rejects.toThrow(
+      "no_recipe",
+    );
+  });
+});

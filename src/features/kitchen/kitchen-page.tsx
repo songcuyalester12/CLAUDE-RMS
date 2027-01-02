@@ -11,6 +11,7 @@ import { PrinterButton } from "@/features/printing/printer-button";
 import { useKitchenPrinting } from "@/features/printing/use-kitchen-printing";
 import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { StaleNote } from "@/features/pos/stale-note";
+import { StaffMealButton } from "@/features/staff-meal/staff-meal-button";
 import { useRecordAction } from "@/lib/database";
 import { cn } from "@/lib/utils";
 import { boardQuery, setReady } from "./kitchen-service";
@@ -75,6 +76,7 @@ export function KitchenPage() {
           </Button>
         )}
         <PrinterButton />
+        {can("staff_meal.record") && <StaffMealButton branchId={branchId} />}
         {can("pos.manage") && <StationDialog branchId={branchId} />}
         {can("pos.manage") && <RestockSettings branchId={branchId} />}
       </PageIntro>

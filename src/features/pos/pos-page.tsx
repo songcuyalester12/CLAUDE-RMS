@@ -19,6 +19,7 @@ import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
 import { ClaimList } from "./claim-list";
+import { StaffMealButton } from "@/features/staff-meal/staff-meal-button";
 import { RequestList } from "./floor";
 import { TableMap } from "./table-map";
 import {
@@ -151,6 +152,7 @@ export function PosPage() {
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <PrinterButton counter />
+            {can("staff_meal.record") && <StaffMealButton branchId={branchId} />}
             {can("pos.manage") && <RestockSettings branchId={branchId} />}
             <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
               <Plus aria-hidden="true" /> New order

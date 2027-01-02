@@ -12,6 +12,7 @@ import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
+import { StaffMealPanel } from "@/features/staff-meal/staff-meal-panel";
 import { DayCheckPanel } from "./day-check";
 import { DailyReportPanel } from "./daily-report";
 import { SalesDownload } from "./sales-download";
@@ -78,6 +79,7 @@ export function ManagerPage({ branchId }: { branchId: string }) {
     <div className="space-y-4">
       {overview.error && <StaleNote />}
       <DayCheckPanel branchId={branchId} />
+      <StaffMealPanel branchId={branchId} />
       <DailyReportPanel branchId={branchId} />
       <SalesDownload branchId={branchId} />
 
