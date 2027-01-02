@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { PoweredBy } from "@/components/layout/brand-mark";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -102,6 +103,7 @@ export function JoinPage({ token }: { token: string }) {
         </Button>
       </form>
       <FollowButton token={token} />
+      <PoweredBy />
     </main>
   );
 }

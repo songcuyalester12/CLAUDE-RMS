@@ -1,4 +1,4 @@
-/** A copy of sales to keep outside RRMS, one file for each kind of record. */
+/** A copy of sales to keep outside KaHapsay POS, one file for each kind of record. */
 import { z } from "zod";
 
 import { formatDateTime } from "@/lib/dates";

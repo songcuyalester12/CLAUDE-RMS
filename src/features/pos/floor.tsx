@@ -77,7 +77,7 @@ export function FloorSettings({ branchId }: { branchId: string }) {
             <p className="break-all rounded-md border p-2 text-sm">{link}?table=1</p>
             <p className="text-sm text-muted-foreground">
               Make one QR code per table, changing the number at the end. This works for customers
-              only after RRMS is online.
+              only after KaHapsay POS is online.
             </p>
           </div>
         )}

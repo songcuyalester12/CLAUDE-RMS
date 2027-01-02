@@ -2,6 +2,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { PoweredBy } from "@/components/layout/brand-mark";
 import { Button } from "@/components/ui/button";
 import { pesoExact } from "@/lib/format";
 import { cardQuery, leaveCard } from "./loyalty-service";
@@ -102,6 +103,7 @@ export function CardPage({ card }: { card: string }) {
           Delete my card
         </Button>
       )}
+      <PoweredBy />
     </main>
   );
 }

@@ -51,8 +51,8 @@ function Setup({ counter }: { counter: boolean }) {
   if (!canPrintDirectly()) {
     return (
       <p>
-        This browser cannot print directly. Open RRMS in Google Chrome on Windows or Android. iPhone
-        and iPad do not work.
+        This browser cannot print directly. Open KaHapsay POS in Google Chrome on Windows or
+        Android. iPhone and iPad do not work.
       </p>
     );
   }
@@ -111,7 +111,7 @@ function Setup({ counter }: { counter: boolean }) {
         onClick={() =>
           run(() =>
             print([
-              { text: "RRMS test print", center: true, bold: true },
+              { text: "KaHapsay test print", center: true, bold: true },
               "rule",
               { left: "2 x Sample dish", right: "300.00" },
               { text: "The printer works.", center: true },

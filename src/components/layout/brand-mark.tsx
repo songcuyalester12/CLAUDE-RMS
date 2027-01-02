@@ -1,16 +1,22 @@
-/** Same drawing as public/favicon.svg. */
+import { cn } from "@/lib/utils";
+
+/** The KaHapsay logo. It sits on white so its colours read on the dark menu too. */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect width="32" height="32" rx="7" className="fill-primary" />
-      <path
-        d="M10.5 24.5v-17h7a5 5 0 0 1 0 10h-7M16.5 17.5l5.5 7"
-        fill="none"
-        className="stroke-primary-foreground"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <img
+      src="/logo-mark.png"
+      alt=""
+      className={cn("rounded-md bg-white object-contain p-0.5", className)}
+    />
+  );
+}
+
+/** For the foot of the customers' pages. */
+export function PoweredBy() {
+  return (
+    <p className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+      <img src="/logo-mark.png" alt="" className="size-6 object-contain" />
+      Powered by KaHapsay POS
+    </p>
   );
 }

@@ -12,7 +12,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { business } from "@/config/business";
 import { moduleForPath, modules } from "@/config/modules";
 import { canOpen } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
@@ -35,11 +34,9 @@ export function AppSidebar() {
           <BrandMark className="size-8 shrink-0" />
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="text-base leading-tight font-semibold text-sidebar-accent-foreground">
-              {business.shortName}
+              KaHapsay
             </p>
-            <p className="text-xs leading-tight text-sidebar-foreground">
-              Restaurant Management System
-            </p>
+            <p className="text-xs leading-tight text-sidebar-foreground">POS System</p>
           </div>
         </div>
       </SidebarHeader>
