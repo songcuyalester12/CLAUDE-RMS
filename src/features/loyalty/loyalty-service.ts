@@ -13,6 +13,8 @@ const cardSchema = z.object({
   minimum: z.coerce.number(),
   rewards: z.array(z.string()),
   promoOk: z.boolean(),
+  // Defaults keep the card working until the database is updated.
+  hasPin: z.boolean().default(true),
 });
 export type Card = z.infer<typeof cardSchema>;
 
@@ -81,6 +83,7 @@ export const joinCard = (input: {
   mobile: string;
   consent: boolean;
   promo: boolean;
+  pin: string;
 }) =>
   call("loyalty_join", {
     _token: input.token,
@@ -89,6 +92,7 @@ export const joinCard = (input: {
     _mobile: input.mobile,
     _consent: input.consent,
     _promo: input.promo,
+    _pin: input.pin,
   });
 export const leaveCard = (card: string) => call("loyalty_leave", { _card: card });
 
@@ -127,3 +131,29 @@ export const reissueCard = async (input: { branchId: string; memberId: string })
     );
 export const removeMember = (input: { branchId: string; memberId: string }) =>
   call("loyalty_remove", { _branch_id: input.branchId, _member_id: input.memberId });
+
+const loginSchema = z.object({
+  card: z.string().optional(),
+  error: z.enum(["pin_wrong", "pin_locked", "pin_blocked"]).optional(),
+});
+const loginProblem = {
+  pin_wrong: "The mobile number or PIN is not right. No PIN yet? Ask at the counter.",
+  pin_locked: "Too many wrong tries. Try again after 15 minutes.",
+  pin_blocked: "This card is locked. Please ask at the counter.",
+};
+
+/** The card's address, for a customer who has one already. */
+export async function logIn(input: {
+  token: string;
+  mobile: string;
+  pin: string;
+}): Promise<string> {
+  const result = loginSchema.parse(
+    await call("loyalty_login", { _token: input.token, _mobile: input.mobile, _pin: input.pin }),
+  );
+  if (result.card) return result.card;
+  throw new Error(loginProblem[result.error ?? "pin_wrong"]);
+}
+
+export const setPin = (input: { card: string; pin: string }) =>
+  call("loyalty_set_pin", { _card: input.card, _pin: input.pin });

@@ -373,3 +373,64 @@ it("lets only the owner set the store's Facebook link, shown on both public page
   await save("owner", "");
   expect(await shown(token)).toBeNull();
 });
+
+// ---- logging in again with a mobile number and PIN
+type Login = { card?: string; error?: string };
+const login = (mobile: string, pin: string) =>
+  call<Login>("anonymous", "loyalty_login", token, mobile, pin);
+const joinWithPin = async (mobile: string, pin: string) => {
+  const value = randomUUID();
+  await call("anonymous", "loyalty_join", token, value, "Maria", mobile, true, false, pin);
+  return value;
+};
+const memberCard = (value: string) =>
+  call<{ id: string; hasPin: boolean }>("anonymous", "loyalty_card", value);
+
+it("opens the same card with the mobile number and PIN", async () => {
+  const value = await joinWithPin("09171110001", "2580");
+  expect(await login("0917 111 0001", "2580")).toEqual({ card: value });
+  expect((await memberCard(value)).hasPin).toBe(true);
+  expect(await login("09171110001", "2581")).toEqual({ error: "pin_wrong" });
+  expect(await login("09179999999", "2580")).toEqual({ error: "pin_wrong" });
+});
+
+it("refuses a PIN that is not four digits or is easy to guess", async () => {
+  for (const pin of ["12", "12345", "abcd"])
+    await expect(joinWithPin("09171110002", pin)).rejects.toThrow("pin_invalid");
+  for (const pin of ["1234", "0000", "7777"])
+    await expect(joinWithPin("09171110002", pin)).rejects.toThrow("pin_weak");
+});
+
+it("pauses after five wrong tries, and blocks after fifteen until staff helps", async () => {
+  const value = await joinWithPin("09171110003", "2580");
+  const id = (await memberCard(value)).id;
+  const wrong = () => login("09171110003", "1111");
+  const wait = () =>
+    db.query("update public.loyalty_members set pin_locked_until = null where id = $1", [id]);
+  for (let i = 0; i < 4; i++) expect(await wrong()).toEqual({ error: "pin_wrong" });
+  expect(await wrong()).toEqual({ error: "pin_locked" });
+  // Even the right PIN waits.
+  expect(await login("09171110003", "2580")).toEqual({ error: "pin_locked" });
+  for (let round = 0; round < 2; round++) {
+    await wait();
+    for (let i = 0; i < 5; i++) await wrong();
+  }
+  await wait();
+  expect(await login("09171110003", "2580")).toEqual({ error: "pin_blocked" });
+
+  const fresh = await call<string>("manager", "loyalty_reissue", BRUNCH, id);
+  expect((await memberCard(fresh)).hasPin).toBe(false);
+  await call("anonymous", "loyalty_set_pin", fresh, "8642");
+  expect(await login("09171110003", "8642")).toEqual({ card: fresh });
+});
+
+it("lets an older member create a PIN from the open card", async () => {
+  const { card: value } = await join("09171110004");
+  expect((await memberCard(value)).hasPin).toBe(false);
+  expect(await login("09171110004", "2580")).toEqual({ error: "pin_wrong" });
+  await call("anonymous", "loyalty_set_pin", value, "2580");
+  expect(await login("09171110004", "2580")).toEqual({ card: value });
+  await expect(call("anonymous", "loyalty_set_pin", randomUUID(), "2580")).rejects.toThrow(
+    "card_gone",
+  );
+});

@@ -6,6 +6,7 @@ import { PoweredBy } from "@/components/layout/brand-mark";
 import { Button } from "@/components/ui/button";
 import { pesoExact } from "@/lib/format";
 import { cardQuery, leaveCard } from "./loyalty-service";
+import { CardPin } from "./card-pin";
 import { CardAlerts, CardPromos } from "./card-promos";
 import { FollowButton } from "./facebook";
 import { QrCode } from "./qr-code";
@@ -69,6 +70,7 @@ export function CardPage({ card }: { card: string }) {
           Show this to the cashier, or tell them your mobile number.
         </p>
       </section>
+      <CardPin card={card} hasPin={data.hasPin} />
       <CardAlerts card={card} />
       <CardPromos card={card} />
       <FollowButton token={card} />
