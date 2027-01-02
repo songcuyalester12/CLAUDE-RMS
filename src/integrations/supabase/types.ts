@@ -2855,6 +2855,10 @@ export type Database = {
       staff_meal_options: { Args: { _branch_id: string }; Returns: Json };
       staff_meal_report: { Args: { _branch_id: string; _date: string }; Returns: Json };
       cancel_staff_meal: { Args: { _id: string }; Returns: undefined };
+      set_staff_meal_limit: {
+        Args: { _branch_id: string; _amount: number };
+        Returns: undefined;
+      };
       pos_day_check: { Args: { _branch_id: string; _date: string }; Returns: Json };
       save_pos_day_check: {
         Args: { _branch_id: string; _date: string; _lines: Json };

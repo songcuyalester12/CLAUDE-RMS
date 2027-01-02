@@ -66,7 +66,6 @@ function MealForm({
   // One id for this form, so a second tap records it once.
   const [id] = useState(() => crypto.randomUUID());
   const [kind, setKind] = useState<Kind>("menu");
-  const [who, setWho] = useState("");
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"cash" | "gcash">("cash");
@@ -90,7 +89,6 @@ function MealForm({
               id,
               branchId,
               kind,
-              who,
               lines:
                 kind === "menu"
                   ? rows.map((row) => ({ size_id: row.id, quantity: Number(row.quantity) }))
@@ -104,8 +102,9 @@ function MealForm({
               amount: kind === "money" ? Number(amount) : null,
               method,
             })
-            .then(() => {
-              toast.success("Staff meal saved.");
+            .then((over) => {
+              if (over) toast.warning("Saved. Today's staff meals are over the daily limit.");
+              else toast.success("Staff meal saved.");
               close();
             })
             .catch((error: Error) => setProblem(error.message));
@@ -129,15 +128,6 @@ function MealForm({
             </Button>
           ))}
         </div>
-        <FormField
-          label="Who ate"
-          placeholder="All staff, or names"
-          required
-          minLength={2}
-          maxLength={100}
-          value={who}
-          onChange={(event) => setWho(event.target.value)}
-        />
         {kind === "money" ? (
           <>
             <FormField
@@ -236,13 +226,18 @@ function MealForm({
           {record.isPending ? "Saving…" : "Save staff meal"}
         </Button>
       </form>
+      {options.overLimit && (
+        <p className="text-sm font-medium text-warning">
+          Today's staff meals are over the daily limit.
+        </p>
+      )}
       {options.today.length > 0 && (
         <div className="border-t pt-3">
           <h3 className="font-semibold">Already saved today</h3>
           <ul className="divide-y text-sm">
             {options.today.map((entry) => (
               <li key={entry.id} className="py-2">
-                {entry.who}: {entry.kind === "money" ? "money" : entry.items.join(", ")}
+                {entry.kind === "money" ? "Money only" : entry.items.join(", ")}
                 <span className="block text-muted-foreground">
                   By {entry.by}, {formatDateTime(entry.at)}
                 </span>

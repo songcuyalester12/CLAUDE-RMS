@@ -9,7 +9,39 @@ import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime, manilaToday } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
-import { cancelMeal, mealReportQuery } from "./staff-meal-service";
+import { cancelMeal, mealReportQuery, setMealLimit } from "./staff-meal-service";
+
+function MealLimit({ branchId, current }: { branchId: string; current: number }) {
+  const save = useRecordAction(setMealLimit);
+  const [typed, setTyped] = useState(String(current));
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save
+          .mutateAsync({ branchId, amount: Number(typed) })
+          .then(() => toast.success("Daily limit saved."))
+          .catch((error: Error) => toast.error(error.message));
+      }}
+    >
+      <FormField
+        label="Daily limit for all staff (₱)"
+        hint="0 means no limit."
+        type="number"
+        inputMode="decimal"
+        step={0.01}
+        min={0}
+        required
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+      />
+      <Button type="submit" className="h-11" disabled={save.isPending || Number(typed) === current}>
+        Save limit
+      </Button>
+    </form>
+  );
+}
 
 export function StaffMealPanel({ branchId }: { branchId: string }) {
   const [date, setDate] = useState(() => manilaToday());
@@ -32,24 +64,31 @@ export function StaffMealPanel({ branchId }: { branchId: string }) {
         <p className="mt-3 text-muted-foreground">{report.error?.message ?? "Loading…"}</p>
       ) : (
         <>
+          <MealLimit key={`${branchId} ${data.limit}`} branchId={branchId} current={data.limit} />
           <dl className="mt-3 grid grid-cols-2 gap-y-1 tabular-nums">
             <dt>That day</dt>
             <dd className="text-right font-semibold">{pesoExact(data.day)}</dd>
             <dt>That month</dt>
             <dd className="text-right font-semibold">{pesoExact(data.total)}</dd>
           </dl>
+          {data.limit > 0 && (
+            <p className={data.day > data.limit ? "font-semibold text-warning" : "text-sm"}>
+              {data.day > data.limit
+                ? `Over the limit by ${pesoExact(data.day - data.limit)} that day.`
+                : `${pesoExact(data.limit - data.day)} left from that day's limit.`}
+            </p>
+          )}
           <ul className="mt-3 divide-y">
             {data.entries.map((entry) => (
               <li key={entry.id} className="py-2">
                 <div className="flex justify-between gap-3">
-                  <span className="font-medium">{entry.who}</span>
+                  <span className="font-medium">
+                    {entry.kind === "money" ? "Money only" : entry.items.join(", ")}
+                  </span>
                   <span className={entry.cancelled ? "line-through" : "font-medium"}>
                     {pesoExact(entry.cost)}
                   </span>
                 </div>
-                <p className="text-sm">
-                  {entry.kind === "money" ? "Money only" : entry.items.join(", ")}
-                </p>
                 <p className="text-sm text-muted-foreground">
                   By {entry.by}, {formatDateTime(entry.at)}
                   {entry.cancelled && ". Cancelled."}

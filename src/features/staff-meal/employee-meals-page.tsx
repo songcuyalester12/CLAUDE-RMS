@@ -49,6 +49,11 @@ function TodaysMeals({ branchId }: { branchId: string }) {
   const today = options.data?.today;
   return (
     <Panel title="Saved today">
+      {options.data?.overLimit && (
+        <p className="mb-2 font-medium text-warning">
+          Today's staff meals are over the daily limit.
+        </p>
+      )}
       {!today ? (
         <p className="text-muted-foreground">{options.error?.message ?? "Loading…"}</p>
       ) : today.length === 0 ? (
@@ -57,9 +62,9 @@ function TodaysMeals({ branchId }: { branchId: string }) {
         <ul className="divide-y">
           {today.map((entry) => (
             <li key={entry.id} className="py-2">
-              <span className="font-medium">{entry.who}</span>
-              {": "}
-              {entry.kind === "money" ? "money only" : entry.items.join(", ")}
+              <span className="font-medium">
+                {entry.kind === "money" ? "Money only" : entry.items.join(", ")}
+              </span>
               <span className="block text-sm text-muted-foreground">
                 By {entry.by}, {formatDateTime(entry.at)}
               </span>

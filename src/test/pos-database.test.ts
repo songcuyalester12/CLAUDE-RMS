@@ -883,7 +883,9 @@ describe("staff meals", () => {
   ) => call(person, "record_staff_meal", id, BRUNCH, kind, "All staff", lines, amount, "cash");
 
   beforeEach(async () => {
-    await db.exec("delete from public.staff_meals; delete from public.expenses");
+    await db.exec(
+      "delete from public.staff_meals; delete from public.staff_meal_limits; delete from public.expenses",
+    );
     const [row] = await rows<{ d: string }>("select public.manila_today()::text as d");
     today = row!.d;
     rice = await ingredient("Rice", 10); // 50 pesos a kilo
@@ -952,5 +954,26 @@ describe("staff meals", () => {
     await expect(record("cashier", "menu", [{ size_id: plain.size, quantity: 1 }])).rejects.toThrow(
       "no_recipe",
     );
+  });
+
+  it("warns everyone when the day goes over the limit, without blocking", async () => {
+    const options = () => call<{ overLimit: boolean }>("kitchen", "staff_meal_options", BRUNCH);
+    await record("cashier", "money", [], 300);
+    expect((await options()).overLimit).toBe(false);
+    await expect(call("cashier", "set_staff_meal_limit", BRUNCH, 100)).rejects.toThrow();
+    await expect(call("manager", "set_staff_meal_limit", BRUNCH, -1)).rejects.toThrow(
+      "invalid_input",
+    );
+
+    await call("manager", "set_staff_meal_limit", BRUNCH, 400);
+    await record("kitchen", "menu", [{ size_id: item.size, quantity: 10 }]); // 100 pesos of rice
+    expect((await options()).overLimit).toBe(false); // exactly the limit
+    await record("kitchen", "money", [], 0.5);
+    expect((await options()).overLimit).toBe(true);
+    expect(await report()).toMatchObject({ day: 400.5, limit: 400 });
+
+    await call("manager", "set_staff_meal_limit", BRUNCH, 0);
+    expect((await options()).overLimit).toBe(false);
+    expect(await report()).toMatchObject({ limit: 0 });
   });
 });
