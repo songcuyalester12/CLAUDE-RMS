@@ -258,6 +258,10 @@ export function OrderScreen({
           search={search}
           picked={picked}
           leftOf={leftOf}
+          branchId={branchId}
+          allCategories={
+            can("pos.manage") ? [...new Set(menu.data.map((dish) => dish.category))] : undefined
+          }
           onPick={(dish) =>
             dish.choices.length > 0
               ? setChoosing(dish)

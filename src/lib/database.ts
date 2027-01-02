@@ -167,6 +167,7 @@ const messages: Record<string, string> = {
   qr_off: "Ordering from your phone is not available. Please ask our staff.",
   too_many_waiting: "Your earlier order is still waiting. Please ask our staff.",
   already_paid: "This order was already paid.",
+  invalid_layout: "That category list could not be saved.",
   note_too_long: "Keep the note to 200 letters or less.",
   shift_required: "Open a shift first, on the Shift tab, before taking or returning money.",
   shift_open: "A shift is already open. Close it first.",

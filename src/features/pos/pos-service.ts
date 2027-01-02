@@ -2,6 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
+import type { CategorySetting } from "./category-layout";
 import { tableLabel } from "./table-label";
 import { call } from "@/lib/database";
 import { methods, type Method } from "./payments";
@@ -176,6 +177,24 @@ export const posMenuQuery = (branchId: string) =>
     queryKey: [...root, "menu", branchId],
     queryFn: async () => menuSchema.parse(await call("pos_menu", { _branch_id: branchId })),
     refetchInterval: live,
+  });
+
+export const categoryLayoutQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "categories", branchId],
+    queryFn: async () =>
+      z
+        .array(z.object({ name: z.string(), hidden: z.boolean() }))
+        .parse(await call("pos_category_layout", { _branch_id: branchId })),
+    refetchInterval: live,
+    // The POS still works before the database update is run.
+    retry: false,
+  });
+
+export const setCategoryLayout = (input: { branchId: string; layout: CategorySetting[] }) =>
+  call("set_pos_category_layout", {
+    _branch_id: input.branchId,
+    _categories: input.layout.map((entry) => ({ name: entry.name, hidden: entry.hidden })),
   });
 
 export const ordersQuery = (branchId: string) =>

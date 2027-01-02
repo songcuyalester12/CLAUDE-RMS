@@ -9,7 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { photosQuery } from "@/features/menu/menu-service";
 import { pesoExact } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { dishName, type SellableSize } from "./pos-service";
+import { CategoryDialog } from "./category-dialog";
+import { arrange } from "./category-layout";
+import { categoryLayoutQuery, dishName, type SellableSize } from "./pos-service";
 import { promoPercent, readShowPhotos, writeShowPhotos } from "./pos-view";
 
 const chip =
@@ -23,9 +25,14 @@ export function MenuPicker({
   onPick,
   onSoldOut,
   leftOf,
+  branchId,
+  allCategories,
 }: {
   dishes: readonly SellableSize[];
   search: string;
+  branchId: string;
+  /** Every category on the menu; only given to those who may arrange them. */
+  allCategories?: readonly string[] | undefined;
   /** Servings of each size already on the order. */
   picked: ReadonlyMap<string, number>;
   /** Servings that can still be added. Null when the dish is not counted. */
@@ -41,7 +48,10 @@ export function MenuPicker({
     ...photosQuery(dishes.flatMap((dish) => dish.imagePath ?? [])),
     enabled: photos,
   });
-  const categories = [...new Set(dishes.map((dish) => dish.category))];
+  const { data: layout = [] } = useQuery(categoryLayoutQuery(branchId));
+  const categories = arrange([...new Set(dishes.map((dish) => dish.category))], layout)
+    .filter((entry) => !entry.hidden)
+    .map((entry) => entry.name);
   const category = chosen && categories.includes(chosen) ? chosen : null;
   const wanted = search.trim().toLowerCase();
   // Typing a name looks through every category.
@@ -95,6 +105,9 @@ export function MenuPicker({
           >
             {marking ? "Done marking" : "Mark sold out"}
           </Button>
+        )}
+        {allCategories && (
+          <CategoryDialog branchId={branchId} names={allCategories} layout={layout} />
         )}
       </div>
       {marking && (

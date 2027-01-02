@@ -1099,3 +1099,23 @@ describe("order note", () => {
     await expect(call("kitchen", "set_pos_order_note", id, "Hi")).rejects.toThrow("not_allowed");
   });
 });
+
+describe("category layout", () => {
+  it("lets a manager arrange the categories for everyone in the branch", async () => {
+    const read = (person: "cashier" | "manager") =>
+      call<unknown[]>(person, "pos_category_layout", BRUNCH);
+    const save = (person: "cashier" | "manager", layout: unknown) =>
+      call(person, "set_pos_category_layout", BRUNCH, JSON.stringify(layout));
+    expect(await read("cashier")).toEqual([]);
+    const layout = [
+      { name: "Milk Tea", hidden: false },
+      { name: "Rice", hidden: true },
+    ];
+    await save("manager", layout);
+    expect(await read("cashier")).toEqual(layout);
+    await expect(save("cashier", [])).rejects.toThrow("not_allowed");
+    await expect(save("manager", { name: "x" })).rejects.toThrow("invalid_layout");
+    await save("manager", []);
+    expect(await read("cashier")).toEqual([]);
+  });
+});

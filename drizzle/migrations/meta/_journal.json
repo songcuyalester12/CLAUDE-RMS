@@ -323,6 +323,13 @@
       "when": 1798638176606,
       "tag": "0045_order_note",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798638176607,
+      "tag": "0046_category_layout",
+      "breakpoints": true
     }
   ]
 }
