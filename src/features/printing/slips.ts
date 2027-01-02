@@ -70,6 +70,15 @@ export function billSlip(header: Header, bill: Bill): Row[] {
   ];
 }
 
+/** What the customer ordered, printed before it goes to the kitchen or is paid. */
+export function orderSlip(header: Header, bill: Bill): Row[] {
+  return [
+    ...body("ORDER SLIP", header, bill),
+    { text: "Discounts are applied at payment.", center: true },
+    notOfficial,
+  ];
+}
+
 export function receiptSlip(header: Header, receipt: Receipt): Row[] {
   const rows = body("RECEIPT", header, receipt);
   for (const payment of receipt.payments) {

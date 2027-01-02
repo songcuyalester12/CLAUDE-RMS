@@ -63,7 +63,7 @@ export function OrderSlip({ order, note }: { order: Order; note?: string }) {
           </p>
           {order.payments.map((payment, index) => (
             <p key={index}>
-              Paid by {methodName[payment.method]} {pesoExact(payment.amount)}
+              Paid by {methodName(payment.method)} {pesoExact(payment.amount)}
               {payment.reference && ` (${payment.reference})`}
             </p>
           ))}

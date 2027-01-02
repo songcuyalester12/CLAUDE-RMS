@@ -2,6 +2,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { methods } from "@/features/pos/payments";
+
 import { call } from "@/lib/database";
 
 const amount = z.coerce.number();
@@ -31,7 +33,7 @@ const schema = z.object({
       z.object({
         branchId: z.string(),
         period: z.enum(["today", "month"]),
-        method: z.enum(["cash", "gcash", "maya", "qrph", "card"]),
+        method: z.enum(methods),
         amount,
       }),
     )
@@ -65,5 +67,9 @@ export function hourPoints(rows: readonly { hour: number; sales: number }[]) {
 export const pockets = [
   { title: "Cash", note: "Money in the drawer", methods: ["cash"] },
   { title: "GCash", note: "Paid to GCash", methods: ["gcash"] },
-  { title: "Bank", note: "Maya, QR Ph and card", methods: ["maya", "qrph", "card"] },
+  {
+    title: "Bank",
+    note: "Maya, QR Ph, card and others",
+    methods: ["maya", "qrph", "card", "custom1", "custom2", "custom3", "custom4", "custom5"],
+  },
 ] as const;

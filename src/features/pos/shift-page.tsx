@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
+import { CashExpenseForm } from "./expense-form";
 import { MoneyCounter } from "./money-counter";
 import { useOutbox } from "./outbox";
-import { addCashOut, closeShift, openShift, shiftQuery } from "./pos-service";
+import { closeShift, openShift, shiftQuery } from "./pos-service";
 import { shortOrOver, type Shift } from "./report";
 
 /** The cash drawer: open it with the starting cash, record cash taken out, count it at the end. */
@@ -108,47 +109,9 @@ function OpenedShift({ shift, branchId }: { shift: Shift; branchId: string }) {
 }
 
 function CashOut({ shift }: { shift: Shift }) {
-  const save = useRecordAction(addCashOut);
-  // A new id after each one, so that a tap sent twice takes the cash out once.
-  const [id, setId] = useState(() => crypto.randomUUID());
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const { problem, submit } = useSubmit();
   return (
-    <Panel title="Cash out" description="Cash taken from the drawer to buy something.">
-      <form
-        className="space-y-3"
-        onSubmit={submit(async () => {
-          await save.mutateAsync({ id, shiftId: shift.id, amount: Number(amount), reason });
-          setId(crypto.randomUUID());
-          setAmount("");
-          setReason("");
-          toast.success("Cash out recorded.");
-        })}
-      >
-        <FormField
-          label="Amount (₱)"
-          {...money}
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-        />
-        <FormField
-          label="What for?"
-          required
-          maxLength={120}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-        />
-        <FormError message={problem} />
-        <Button
-          type="submit"
-          variant="outline"
-          className="h-11 w-full bg-card"
-          disabled={save.isPending}
-        >
-          Record cash out
-        </Button>
-      </form>
+    <Panel title="Expense" description="Cash taken from the drawer to buy something.">
+      <CashExpenseForm shiftId={shift.id} />
       {shift.outs.length > 0 && (
         <ul className="mt-4 divide-y">
           {shift.outs.map((out) => (

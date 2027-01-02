@@ -587,7 +587,7 @@ export const reportQuery = (branchId: string, date: string) =>
     refetchInterval: live,
   });
 
-const payMethod = z.enum(["cash", "gcash", "maya", "qrph", "card"]);
+const payMethod = z.enum(methods);
 const dayCheckSchema = z.object({
   lines: z.array(
     z.object({
@@ -638,12 +638,14 @@ export const addCashOut = (input: {
   shiftId: string;
   amount: number;
   reason: string;
+  category: string;
 }) =>
   call("add_pos_cash_out", {
     _id: input.id,
     _shift_id: input.shiftId,
     _amount: input.amount,
     _reason: input.reason,
+    _category: input.category,
   });
 
 export const closeShift = (input: {

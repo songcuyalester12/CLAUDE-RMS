@@ -107,7 +107,7 @@ export function exportFile(data: SalesExport, kind: ExportKind): string {
       ...data.payments.map((p) => [
         p.reference,
         formatDateTime(p.at),
-        methodName[p.method],
+        methodName(p.method),
         p.amount,
         p.paymentReference ?? "",
       ]),

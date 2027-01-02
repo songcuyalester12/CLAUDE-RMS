@@ -29,7 +29,7 @@ export function PrinterButton({ counter = false }: { counter?: boolean }) {
       title="Printer"
       description="Set up the Bluetooth printer for this device only."
       trigger={
-        <Button variant="outline" className="h-11 bg-card">
+        <Button variant="outline" className="h-11 bg-card px-3">
           {connected ? "Printer ✓" : "Printer"}
         </Button>
       }
@@ -93,6 +93,13 @@ function Setup({ counter }: { counter: boolean }) {
               onChange={(event) => saveSettings({ details: event.target.value })}
             />
           </div>
+          <label className="flex items-start gap-3">
+            <Checkbox
+              checked={settings.receiptOnPay}
+              onCheckedChange={(checked) => saveSettings({ receiptOnPay: checked === true })}
+            />
+            <span>Print the receipt by itself when payment is taken</span>
+          </label>
           <label className="flex items-start gap-3">
             <Checkbox
               checked={settings.kitchenOnSend}

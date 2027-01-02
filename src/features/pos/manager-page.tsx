@@ -27,6 +27,7 @@ import {
   setServiceCharge,
   type Overview,
 } from "./pos-service";
+import { usePayWays } from "./pay-ways";
 
 function ServiceCharge({ branchId, current }: { branchId: string; current: number }) {
   const save = useRecordAction(setServiceCharge);
@@ -78,6 +79,7 @@ type Section = (typeof sections)[number]["id"];
 
 /** What needs the manager today, then reports, staff meals and settings, one group at a time. */
 export function ManagerPage({ branchId }: { branchId: string }) {
+  usePayWays(branchId);
   const overview = useQuery(overviewQuery(branchId));
   const check = useRecordAction(checkWarning);
   const [section, setSection] = useState<Section>("today");

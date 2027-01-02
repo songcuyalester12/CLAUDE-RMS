@@ -221,3 +221,119 @@ describe("splitting the bill by dish", () => {
     await expect(split(id, [lines[0]!])).rejects.toThrow("order_closed");
   });
 });
+
+describe("ways of paying set by the owner", () => {
+  interface Way {
+    method: string;
+    label: string;
+    enabled: boolean;
+  }
+  const ways = () => call<Way[]>("cashier", "pos_payment_methods", BRUNCH);
+  const saveWays = (list: Way[], who: Person = "owner") =>
+    call(who, "save_pos_payment_methods", BRUNCH, list);
+  const usual = [
+    { method: "cash", label: "Cash", enabled: true },
+    { method: "gcash", label: "GCash", enabled: true },
+    { method: "maya", label: "Maya", enabled: true },
+    { method: "qrph", label: "QR Ph", enabled: true },
+    { method: "card", label: "Card", enabled: true },
+  ];
+  const grab = { method: "custom1", label: "GrabPay", enabled: true };
+
+  beforeEach(async () => {
+    await db.exec("delete from public.pos_payment_methods; delete from public.pos_day_checks;");
+  });
+
+  it("starts with the usual five", async () => {
+    expect(await ways()).toEqual(usual);
+  });
+
+  it("keeps the owner's names and order, and an added one", async () => {
+    const rest = usual.filter((way) => way.method !== "gcash");
+    await saveWays([grab, { method: "gcash", label: "G-Cash", enabled: true }, ...rest]);
+    const saved = await ways();
+    expect(saved.slice(0, 2)).toEqual([grab, { method: "gcash", label: "G-Cash", enabled: true }]);
+    expect(saved.map((way) => way.method)).toEqual([
+      "custom1",
+      "gcash",
+      "cash",
+      "maya",
+      "qrph",
+      "card",
+    ]);
+  });
+
+  it("is for the owner only, and cash stays on", async () => {
+    await expect(saveWays(usual, "manager")).rejects.toThrow("not_allowed");
+    await saveWays([{ method: "cash", label: "Pera", enabled: false }]);
+    expect((await ways())[0]).toEqual({ method: "cash", label: "Cash", enabled: true });
+  });
+
+  it("takes an added way of paying and shows it in the reports", async () => {
+    await saveWays([...usual, grab]);
+    const { id } = await order(1);
+    await pay(id, [other("custom1", 100)], 100);
+    expect((await view(id)).method).toBe("custom1");
+    const today = (await db.query<{ d: string }>("select public.manila_today()::text as d"))
+      .rows[0]!.d;
+    const report = await call<Record<string, number>>("manager", "pos_daily_report", BRUNCH, today);
+    expect(report["custom1"]).toBe(100);
+    const range = await call<Record<string, number>>(
+      "manager",
+      "pos_sales_report",
+      BRUNCH,
+      today,
+      today,
+    );
+    expect(range["custom1"]).toBe(100);
+    const check = await call<{ lines: { method: string; expected: number }[] }>(
+      "manager",
+      "pos_day_check",
+      BRUNCH,
+      today,
+    );
+    expect(check.lines).toContainEqual(
+      expect.objectContaining({ method: "custom1", expected: 100 }),
+    );
+  });
+
+  it("refuses one that is off or was never added", async () => {
+    await saveWays(usual.map((way) => (way.method === "maya" ? { ...way, enabled: false } : way)));
+    const { id } = await order(1);
+    await expect(pay(id, [other("maya", 100)], 100)).rejects.toThrow("method_unavailable");
+    await expect(pay(id, [other("custom2", 100)], 100)).rejects.toThrow("method_unavailable");
+  });
+});
+
+it("records what a cashier's cash out was for", async () => {
+  const [shift] = await runAs<{ id: string }>(
+    db,
+    "cashier",
+    "select public.pos_open_shift_id($1) as id",
+    [BRUNCH],
+  ).catch(async () => (await db.query<{ id: string }>("select id from public.pos_shifts")).rows);
+  const { id } = await order(1);
+  await pay(id, [cash(100)], 100);
+  await call(
+    "cashier",
+    "add_pos_cash_out",
+    randomUUID(),
+    shift!.id,
+    40,
+    "Ice and bags",
+    "supplies",
+  );
+  const today = (await db.query<{ d: string }>("select public.manila_today()::text as d")).rows[0]!
+    .d;
+  const list = await call<{ drawer: { category: string; amount: number }[] }>(
+    "manager",
+    "list_expenses",
+    BRUNCH,
+    today,
+    today,
+  );
+  expect(list.drawer).toMatchObject([{ category: "supplies", amount: 40 }]);
+  await expect(
+    call("cashier", "add_pos_cash_out", randomUUID(), shift!.id, 1, "Something", "party"),
+  ).rejects.toThrow();
+});

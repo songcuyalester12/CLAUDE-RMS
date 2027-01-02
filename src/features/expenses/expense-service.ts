@@ -54,6 +54,7 @@ const listSchema = z.object({
       at: z.string(),
       amount,
       reason: z.string(),
+      category: z.string().default("other"),
       by: z.string().nullable(),
     }),
   ),
@@ -128,7 +129,7 @@ export function expensesCsv(list: ExpenseList, from: string, to: string): string
     ]),
     ...list.drawer.map((row) => [
       formatDateTime(row.at),
-      "Cash from drawer",
+      `${categoryName(row.category)} (from drawer)`,
       row.amount,
       "Cash",
       row.reason,

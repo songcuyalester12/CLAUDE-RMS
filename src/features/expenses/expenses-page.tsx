@@ -170,7 +170,7 @@ function Lists({ list }: { list: ExpenseList }) {
                 <div className="min-w-0">
                   <p className="font-medium break-words">{row.reason}</p>
                   <p className="text-sm text-muted-foreground">
-                    {formatDateTime(row.at)}
+                    {categoryName(row.category)}, {formatDateTime(row.at)}
                     {row.by && `, by ${row.by}`}
                   </p>
                 </div>

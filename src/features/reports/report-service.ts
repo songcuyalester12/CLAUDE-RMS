@@ -1,3 +1,4 @@
+import { ownWayRows } from "@/features/pos/payments";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
@@ -18,6 +19,11 @@ const salesSchema = z.object({
   maya: amount,
   qrph: amount,
   card: amount,
+  custom1: amount.optional(),
+  custom2: amount.optional(),
+  custom3: amount.optional(),
+  custom4: amount.optional(),
+  custom5: amount.optional(),
   days: z.array(z.object({ date: z.string(), orders: z.number(), sales: amount })),
   items: z.array(z.object({ name: z.string(), quantity: z.number(), amount })),
   cashiers: z.array(z.object({ name: z.string().nullable(), orders: z.number(), sales: amount })),
@@ -45,6 +51,7 @@ export function moneyLines(report: SalesReport): [string, number][] {
     ["Maya", report.maya],
     ["QR Ph", report.qrph],
     ["Card", report.card],
+    ...ownWayRows(report),
     ["Discounts given", report.discount],
     ["Service charge", report.serviceCharge],
     ["Refunds", report.refunds],

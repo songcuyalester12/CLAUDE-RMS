@@ -30,12 +30,15 @@ import { useOutbox, type Sale } from "./outbox";
 import { StaleNote } from "./stale-note";
 import { TextAreaField } from "@/components/shared/text-area-field";
 import { PrintButtons } from "./print-buttons";
-import { kitchenLine } from "./slip-lines";
+import { PrintOrderButton } from "./print-order-button";
+import { receiptOf } from "./receipt";
+import { kitchenLine, slipLines } from "./slip-lines";
 import { print, usePrinter } from "@/features/printing/printer";
 import { kitchenSlip } from "@/features/printing/slips";
 import { OrderLoyalty } from "@/features/loyalty/order-loyalty";
 import { PaymentDialog } from "./payment-dialog";
-import { methodName, methods, type Method } from "./payments";
+import { usePayWays } from "./pay-ways";
+import { methodName, type Method } from "./payments";
 import { promoSavings } from "./pos-view";
 import {
   dishName,
@@ -92,7 +95,7 @@ export function OrderScreen({
   /** The dish name typed in the top bar. */
   search: string;
 }) {
-  const { can } = useAccess();
+  const { can, access } = useAccess();
   const printer = usePrinter();
   const menu = useQuery(posMenuQuery(branchId));
   const floor = useQuery(floorQuery(branchId));
@@ -126,7 +129,7 @@ export function OrderScreen({
   const setup = useQuery({ ...offlineSetupQuery(branchId), enabled: can("pos.pay") });
   const shift = useQuery({ ...shiftQuery(branchId), enabled: can("pos.pay") });
   const outbox = useOutbox();
-  const [method, setMethod] = useState<Method>("cash");
+  const [wanted, setMethod] = useState<Method>("cash");
   // The bundle waiting for its flavor, and the dish it is an extra for.
   const [choosing, setChoosing] = useState<SellableSize | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -138,6 +141,13 @@ export function OrderScreen({
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
   const online = useOnline();
+  const ways = usePayWays(branchId);
+  // Without internet only cash and GCash can be taken.
+  const payable = ways.filter(
+    (way) => way.enabled && (online || way.method === "cash" || way.method === "gcash"),
+  );
+  // A way switched off, or not possible without internet, falls back to cash.
+  const method = payable.some((way) => way.method === wanted) ? wanted : "cash";
   // Without internet only a new order can be sold; a saved one lives in the database.
   const offlineSale = !online && !exists && orderType !== "delivery" && can("pos.pay");
   const saving =
@@ -373,6 +383,7 @@ export function OrderScreen({
         const sale = keepSale(
           { ...offlineDetails, holders: [], received, reference: "", at: new Date() },
           printer,
+          header,
         );
         afterOfflineSale();
         setKept(sale);
@@ -390,7 +401,22 @@ export function OrderScreen({
       });
       setCash("");
       printForKitchen(going);
+      printReceipt();
     });
+  }
+
+  const header = {
+    name: access.branches[0]?.restaurantName ?? "",
+    cashier: access.fullName,
+  };
+
+  /** Prints the receipt by itself, when that is switched on. */
+  function printReceipt() {
+    if (!printer.connected || !printer.settings.receiptOnPay) return;
+    // The money is taken even when the paper fails.
+    void readOrder(id)
+      .then((paid) => print(receiptOf(paid, { ...header, details: printer.settings.details })))
+      .catch((error: Error) => toast.error(error.message));
   }
 
   function sendToKitchen() {
@@ -624,7 +650,7 @@ export function OrderScreen({
                     </span>
                   </div>
                   {editable && openLine === key && (
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1 lg:flex-nowrap">
                       <Button
                         variant="outline"
                         className="h-11 bg-card"
@@ -717,11 +743,11 @@ export function OrderScreen({
         <FormError message={problem} />
 
         {isOpen && (
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1 lg:flex-nowrap">
             <FormDialog
               title="Note on the order"
               trigger={
-                <Button variant="outline" className="h-11 flex-1 bg-card px-2">
+                <Button variant="outline" className="h-11 flex-1 bg-card px-1.5">
                   {noteText ? "Note ✓" : "Note"}
                 </Button>
               }
@@ -744,18 +770,32 @@ export function OrderScreen({
             {can("pos.pay") && (
               <Button
                 variant="outline"
-                className="h-11 flex-1 bg-card px-2"
+                className="h-11 flex-1 bg-card px-1.5"
                 disabled={busy || live.length === 0 || data?.cancelWaiting}
                 onClick={openPayment}
               >
-                Senior / PWD
+                Senior/PWD
               </Button>
             )}
-            {can("pos.pay") && sendButton("flex-[1.4]")}
+            <PrintOrderButton
+              className="h-11 flex-1 bg-card px-1.5"
+              reference={data?.reference ?? "New order"}
+              place={orderPlace({
+                orderType,
+                tableNo,
+                customerName: details.name,
+              })}
+              lines={slipLines(
+                live.map((line) => ({ ...line, note: line.note ?? null, amount: null })),
+              )}
+              total={total}
+              header={header}
+            />
+            {can("pos.pay") && sendButton("flex-[1.4] px-1.5")}
             <FormDialog
               title="More for this order"
               trigger={
-                <Button variant="outline" className="h-11 flex-1 bg-card px-2">
+                <Button variant="outline" className="h-11 flex-1 bg-card px-1.5">
                   More ⋯
                 </Button>
               }
@@ -849,19 +889,19 @@ export function OrderScreen({
             {oneTap && live.length > 0 && (
               <CashPanel total={total} value={cash} onChange={setCash} />
             )}
-            <div className="flex gap-1.5" role="group" aria-label="Way of paying">
-              {(online ? methods : (["cash", "gcash"] as const)).map((option) => (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Way of paying">
+              {payable.map(({ method: option }) => (
                 <Button
                   key={option}
                   variant="outline"
                   className={cn(
-                    "h-11 flex-1 bg-card px-1",
+                    "h-11 min-w-16 flex-1 bg-card px-1",
                     method === option && "border-brand bg-brand-soft text-brand",
                   )}
                   aria-pressed={method === option}
                   onClick={() => setMethod(option)}
                 >
-                  {methodName[option]}
+                  {methodName(option)}
                 </Button>
               ))}
             </div>
@@ -939,6 +979,8 @@ export function OrderScreen({
           open={paying}
           onClose={() => setPaying(false)}
           method={method}
+          branchId={branchId}
+          onPaid={printReceipt}
         />
       )}
     </div>

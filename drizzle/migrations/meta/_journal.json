@@ -351,6 +351,13 @@
       "when": 1798638176610,
       "tag": "0049_dish_options",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798638176611,
+      "tag": "0050_pay_ways",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 import { MoneyCounter } from "./money-counter";
 import { methodName } from "./payments";
 import { dayCheckQuery, saveDayCheck, type DayCheck } from "./pos-service";
+import { usePayWays } from "./pay-ways";
 
 const difference = (amount: number) =>
   Math.abs(amount) < 0.005
@@ -21,6 +22,7 @@ const difference = (amount: number) =>
       : `Over ${pesoExact(amount)}`;
 
 export function DayCheckPanel({ branchId }: { branchId: string }) {
+  usePayWays(branchId);
   const [date, setDate] = useState(() => manilaToday());
   const query = useQuery({ ...dayCheckQuery(branchId, date), enabled: date !== "" });
   const data = query.data;
@@ -137,7 +139,7 @@ function CountForm({ branchId, date, data }: { branchId: string; date: string; d
       {rows.map((row) => (
         <div key={row.method} className="space-y-2 rounded-lg border p-3">
           <div className="flex justify-between gap-3">
-            <span className="font-semibold">{methodName[row.method]}</span>
+            <span className="font-semibold">{methodName(row.method)}</span>
             <span className="text-sm">System says {pesoExact(row.expected)}</span>
           </div>
           {row.method === "cash" && (
@@ -148,7 +150,7 @@ function CountForm({ branchId, date, data }: { branchId: string; date: string; d
             />
           )}
           <FormField
-            label={`${methodName[row.method]} counted (₱)`}
+            label={`${methodName(row.method)} counted (₱)`}
             type="number"
             inputMode="decimal"
             step={0.01}
@@ -160,7 +162,7 @@ function CountForm({ branchId, date, data }: { branchId: string; date: string; d
           />
           {row.wrong && (
             <FormField
-              label={`Why is ${methodName[row.method]} different?`}
+              label={`Why is ${methodName(row.method)} different?`}
               required
               minLength={3}
               value={reasons[row.method] ?? ""}

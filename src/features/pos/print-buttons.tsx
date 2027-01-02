@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
 import { print, usePrinter } from "@/features/printing/printer";
-import { billSlip, kitchenSlip, receiptSlip, type Header } from "@/features/printing/slips";
+import { billSlip, kitchenSlip, type Header } from "@/features/printing/slips";
 import { OrderSlip } from "./order-slip";
-import { methodName } from "./payments";
 import { orderPlace, quoteOrder, type Order } from "./pos-service";
+import { receiptOf } from "./receipt";
 import { kitchenLine, slipLines } from "./slip-lines";
 
 /** One tap to the Bluetooth printer. Without one, the browser's own print stays. */
@@ -63,35 +63,15 @@ export function PrintButtons({
     );
   }
 
-  async function printReceipt() {
-    const cash = order.payments
-      .filter((payment) => payment.method === "cash")
-      .reduce((sum, payment) => sum + payment.amount, 0);
-    await print(
-      receiptSlip(header, {
-        ...bill,
-        lines: slipLines(order.lines),
-        discount: order.discount ?? 0,
-        vat: order.vat ?? 0,
-        service: order.serviceCharge,
-        total: order.total ?? 0,
-        at: new Date(order.paidAt ?? Date.now()),
-        payments: order.payments.map((payment) => ({
-          label: methodName[payment.method],
-          amount: payment.amount,
-          reference: payment.reference,
-        })),
-        received: order.received,
-        change: order.received === null ? null : order.received - cash,
-      }),
-    );
-  }
-
   const sent = lines.filter((line) => line.sent);
   return (
     <div className="grid gap-2">
       {order.status === "paid" ? (
-        <Button className="h-11" disabled={busy} onClick={() => run(printReceipt)}>
+        <Button
+          className="h-11"
+          disabled={busy}
+          onClick={() => run(() => print(receiptOf(order, header)))}
+        >
           Print receipt
         </Button>
       ) : (

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
+import { useAccess } from "@/features/access/access-context";
 import { usePrinter } from "@/features/printing/printer";
 import { pesoExact } from "@/lib/format";
 import { CardholderFields, complete } from "./cardholder-fields";
@@ -11,6 +12,7 @@ import { priceSale } from "./offline-price";
 import { keepSale } from "./keep-sale";
 import { toOrder, type OfflineSetup } from "./offline-sale";
 import type { Sale } from "./outbox";
+import { usePayWays } from "./pay-ways";
 import { methodName } from "./payments";
 import type { Cardholder } from "./pos-service";
 import { PrintButtons } from "./print-buttons";
@@ -93,6 +95,8 @@ function Form({
   // The screen clears once the sale is kept, so what is being paid is held here.
   const [order] = useState(details);
   const printer = usePrinter();
+  const { access } = useAccess();
+  const ways = usePayWays(order.branchId);
   const [holders, setHolders] = useState<Cardholder[]>([]);
   const [method, setMethod] = useState(order.method);
   const [received, setReceived] = useState("");
@@ -132,6 +136,7 @@ function Form({
             at: new Date(),
           },
           printer,
+          { name: access.branches[0]?.restaurantName ?? "", cashier: access.fullName },
         ),
       );
       onSaved();
@@ -169,18 +174,20 @@ function Form({
         <dd className="text-right text-lg font-semibold">{pesoExact(priced.total)}</dd>
       </dl>
       <div className="flex gap-2">
-        {(["cash", "gcash"] as const).map((option) => (
-          <Button
-            key={option}
-            type="button"
-            variant={method === option ? "default" : "outline"}
-            className="h-11 flex-1"
-            aria-pressed={method === option}
-            onClick={() => setMethod(option)}
-          >
-            {methodName[option]}
-          </Button>
-        ))}
+        {(["cash", "gcash"] as const)
+          .filter((option) => ways.some((way) => way.method === option && way.enabled))
+          .map((option) => (
+            <Button
+              key={option}
+              type="button"
+              variant={method === option ? "default" : "outline"}
+              className="h-11 flex-1"
+              aria-pressed={method === option}
+              onClick={() => setMethod(option)}
+            >
+              {methodName(option)}
+            </Button>
+          ))}
       </div>
       {method === "cash" ? (
         <FormField

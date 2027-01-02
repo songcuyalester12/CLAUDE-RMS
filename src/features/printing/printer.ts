@@ -49,9 +49,16 @@ export interface PrinterSettings {
   details: string;
   /** With one printer only: the counter prints the kitchen's copy too. */
   kitchenOnSend: boolean;
+  /** The receipt prints by itself once payment is taken. */
+  receiptOnPay: boolean;
 }
 
-const defaults: PrinterSettings = { width: 58, details: "", kitchenOnSend: false };
+const defaults: PrinterSettings = {
+  width: 58,
+  details: "",
+  kitchenOnSend: false,
+  receiptOnPay: false,
+};
 const KEY = "rrms-printer";
 
 function readSettings(): PrinterSettings {

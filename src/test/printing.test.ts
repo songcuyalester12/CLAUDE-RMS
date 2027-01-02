@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { encode, textLines } from "@/features/printing/escpos";
 import { kitchenJobs, type Printed } from "@/features/printing/kitchen-queue";
-import { billSlip, cancelSlip, kitchenSlip, receiptSlip } from "@/features/printing/slips";
+import {
+  billSlip,
+  cancelSlip,
+  kitchenSlip,
+  orderSlip,
+  receiptSlip,
+} from "@/features/printing/slips";
 import type { Ticket } from "@/features/kitchen/tickets";
 import { slipLines } from "@/features/pos/slip-lines";
 
@@ -153,4 +159,25 @@ describe("lines on a slip", () => {
     ];
     expect(slipLines(lines, new Map([["b", 100]]))[0]!.amount).toBe(220);
   });
+});
+
+it("prints an order slip that cannot be taken for a receipt", () => {
+  const text = JSON.stringify(
+    orderSlip(
+      { name: "Ricardo's", details: "", cashier: "Ana" },
+      {
+        reference: "New order",
+        place: "Table 3",
+        lines: [{ name: "Adobo", quantity: 1, amount: 150, note: "Chicken" }],
+        discount: 0,
+        vat: 0,
+        service: 0,
+        total: 150,
+        at: new Date(),
+      },
+    ),
+  );
+  expect(text).toContain("ORDER SLIP");
+  expect(text).toContain("Chicken");
+  expect(text).toContain("This is not an official receipt.");
 });

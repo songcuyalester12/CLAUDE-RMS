@@ -3048,6 +3048,11 @@ export type Database = {
       loyalty_reissue: { Args: { _branch_id: string; _member_id: string }; Returns: string };
       loyalty_remove: { Args: { _branch_id: string; _member_id: string }; Returns: undefined };
       list_bundle_choices: { Args: { _item_id: string }; Returns: Json };
+      pos_payment_methods: { Args: { _branch_id: string }; Returns: Json };
+      save_pos_payment_methods: {
+        Args: { _branch_id: string; _methods: Json };
+        Returns: undefined;
+      };
       list_menu_options: { Args: { _item_id: string }; Returns: Json };
       save_menu_options: { Args: { _item_id: string; _options: Json }; Returns: undefined };
       list_employees: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -3372,7 +3377,13 @@ export type Database = {
         Returns: undefined;
       };
       add_pos_cash_out: {
-        Args: { _amount: number; _id: string; _reason: string; _shift_id: string };
+        Args: {
+          _amount: number;
+          _id: string;
+          _category?: string;
+          _reason: string;
+          _shift_id: string;
+        };
         Returns: undefined;
       };
       close_pos_shift: {

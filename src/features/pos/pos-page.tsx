@@ -21,7 +21,9 @@ import { PrinterButton } from "@/features/printing/printer-button";
 import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
+import { CashExpenseForm } from "./expense-form";
 import { OrderList } from "./order-list";
+import { PayWaysSettings } from "./pay-ways-settings";
 import { OrderScreen } from "./order-screen";
 import { ClaimList } from "./claim-list";
 import { StaffMealButton } from "@/features/staff-meal/staff-meal-button";
@@ -193,6 +195,7 @@ export function PosPage() {
                 </Button>
               ))}
               {can("staff_meal.record") && <StaffMealButton branchId={branchId} />}
+              {access.role === "owner" && <PayWaysSettings branchId={branchId} />}
               {can("pos.manage") && <RestockSettings branchId={branchId} />}
               {branches.length > 1 && (
                 <SelectField
@@ -219,15 +222,15 @@ export function PosPage() {
             </div>
           )}
         </FormDialog>
-        <div className="relative min-w-32 flex-1">
+        <div className="relative min-w-20 flex-1">
           <Search
-            className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground"
+            className="pointer-events-none absolute top-3.5 left-2.5 size-4 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
             type="search"
             aria-label="Search dish name"
-            className="h-11 bg-card pl-9 text-base"
+            className="h-11 bg-card pr-1 pl-8 text-base"
             placeholder="Search"
             value={search}
             onChange={(event) => {
@@ -238,8 +241,22 @@ export function PosPage() {
         </div>
         <RestockList key={branchId} branchId={branchId} station="counter" compact />
         <PrinterButton counter />
-        <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
-          <Plus aria-hidden="true" /> New order
+        {shift.data && !shift.data.closedAt && (
+          <FormDialog
+            title="Expense"
+            description="Cash taken from the drawer to buy something."
+            trigger={
+              <Button variant="outline" className="h-11 px-3">
+                Expense
+              </Button>
+            }
+          >
+            {(close) => <CashExpenseForm shiftId={shift.data!.id} onSaved={close} />}
+          </FormDialog>
+        )}
+        <Button className="h-11 px-3" onClick={() => show(crypto.randomUUID())}>
+          <Plus aria-hidden="true" /> New
+          <span className="sr-only xl:not-sr-only"> order</span>
         </Button>
         <div className="hidden lg:block">
           <UserMenu />

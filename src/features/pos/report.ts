@@ -1,4 +1,5 @@
 /** The day's figures, and the same figures as a file that opens in Excel. */
+import { ownWayRows } from "@/features/pos/payments";
 import { z } from "zod";
 
 import { formatDateTime } from "@/lib/dates";
@@ -34,6 +35,11 @@ export const reportSchema = z.object({
   maya: z.number(),
   qrph: z.number(),
   card: z.number(),
+  custom1: z.number().optional(),
+  custom2: z.number().optional(),
+  custom3: z.number().optional(),
+  custom4: z.number().optional(),
+  custom5: z.number().optional(),
   refunds: z.number(),
   cashOut: z.number(),
   cancellations: z.array(
@@ -66,6 +72,7 @@ export function totals(report: DailyReport): [string, number][] {
     ["Maya", report.maya],
     ["QR Ph", report.qrph],
     ["Card", report.card],
+    ...ownWayRows(report),
     ["Discounts", report.discount],
     ["Service charge", report.serviceCharge],
     ["Refunds", report.refunds],

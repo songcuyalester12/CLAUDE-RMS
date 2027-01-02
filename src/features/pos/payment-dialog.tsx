@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { pesoExact } from "@/lib/format";
 import { CardholderFields, complete } from "./cardholder-fields";
-import { methodName, methods, splitEqually, type Method } from "./payments";
+import { usePayWays } from "./pay-ways";
+import { methodName, splitEqually, type Method, type PayWay } from "./payments";
 import { payOrder, quoteQuery, type Cardholder, type Order } from "./pos-service";
 
 export function PaymentDialog({
@@ -15,7 +16,12 @@ export function PaymentDialog({
   open,
   onClose,
   method,
+  onPaid,
+  branchId,
 }: {
+  branchId: string;
+  /** Told once the payment is stored. */
+  onPaid?: () => void;
   order: Order;
   open: boolean;
   onClose: () => void;
@@ -24,7 +30,15 @@ export function PaymentDialog({
 }) {
   return (
     <FormDialog title={`Payment for ${order.reference}`} open={open} onClose={onClose}>
-      {(close) => <PaymentForm order={order} close={close} method={method} />}
+      {(close) => (
+        <PaymentForm
+          order={order}
+          close={close}
+          method={method}
+          onPaid={onPaid}
+          branchId={branchId}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -45,12 +59,14 @@ const newPart = (amount = "", method: Method = "cash"): Part => ({
 });
 
 function PartFields({
+  ways,
   part,
   number,
   due,
   onChange,
   onRemove,
 }: {
+  ways: readonly PayWay[];
   part: Part;
   /** Null when the bill is not split. */
   number: number | null;
@@ -74,7 +90,7 @@ function PartFields({
         />
       )}
       <div className="flex flex-wrap gap-2">
-        {methods.map((option) => (
+        {ways.map(({ method: option }) => (
           <Button
             key={option}
             type="button"
@@ -83,7 +99,7 @@ function PartFields({
             aria-pressed={part.method === option}
             onClick={() => onChange({ method: option })}
           >
-            {methodName[option]}
+            {methodName(option)}
           </Button>
         ))}
       </div>
@@ -105,7 +121,7 @@ function PartFields({
           label={
             part.method === "card"
               ? "Card approval number"
-              : `${methodName[part.method]} reference number`
+              : `${methodName(part.method)} reference number`
           }
           required
           value={part.reference}
@@ -130,12 +146,17 @@ function PaymentForm({
   order,
   close,
   method,
+  onPaid,
+  branchId,
 }: {
+  branchId: string;
+  onPaid?: (() => void) | undefined;
   order: Order;
   close: () => void;
   method?: Method | undefined;
 }) {
   const pay = useRecordAction(payOrder);
+  const ways = usePayWays(branchId).filter((way) => way.enabled);
   const lines = order.lines.filter((line) => !line.cancelled);
   const [holders, setHolders] = useState<Cardholder[]>([]);
   // One part is a normal payment; more parts share the bill. An empty amount means the whole total.
@@ -195,6 +216,7 @@ function PaymentForm({
             cardholders: holders,
             expectedTotal: total,
           })
+          .then(() => onPaid?.())
           .catch((error: Error) => {
             setProblem(error.message);
             void quote.refetch();
@@ -236,6 +258,7 @@ function PaymentForm({
       {parts.map((part, index) => (
         <PartFields
           key={part.key}
+          ways={ways}
           part={part}
           number={parts.length > 1 ? index + 1 : null}
           due={amountOf(part)}

@@ -13,12 +13,15 @@ import { resolveRange, type DashboardSearch } from "@/lib/date-range";
 import { addDays, formatRange, manilaToday } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
 import { average, moneyLines, salesCsv, salesQuery, type SalesReport } from "./report-service";
+import { usePayWays } from "@/features/pos/pay-ways";
 
 export function ReportsPage() {
   const { access, can } = useAccess();
   const branches = access.branches.filter((branch) => branch.isActive);
   const [branch, setBranch] = useState("");
   const branchId = branch || branches[0]?.id || "";
+  // So added ways of paying show under the owner's names.
+  usePayWays(branchId);
   const today = manilaToday();
   // The database gives at most a year and a day at a time.
   const earliest = addDays(today, -366);
