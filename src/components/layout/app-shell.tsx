@@ -1,5 +1,5 @@
 import { Link, Navigate, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -7,16 +7,28 @@ import { moduleForPath, modules } from "@/config/modules";
 import { roleName } from "@/config/roles";
 import { canOpen } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
+import { keepAppOnDevice } from "@/lib/keep-app";
+import { useOnline } from "@/lib/online";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const online = useOnline();
+  useEffect(() => keepAppOnDevice(), []);
   return (
     <SidebarProvider>
       <AppSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader />
         <main className="mx-auto w-full max-w-[90rem] flex-1 p-4 sm:p-6">
+          {!online && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg border border-pos-action bg-accent px-4 py-3 font-semibold"
+            >
+              No internet. You can look at the menu. Taking orders needs internet for now.
+            </p>
+          )}
           <RoleGate>{children}</RoleGate>
         </main>
       </div>

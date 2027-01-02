@@ -10,6 +10,7 @@ import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
+import { useOnline } from "@/lib/online";
 import { pesoExact } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CancelDialog } from "./cancel-dialog";
@@ -115,7 +116,9 @@ export function OrderScreen({
   const orderType = data?.orderType ?? type;
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
-  const busy = save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
+  const online = useOnline();
+  const busy =
+    !online || save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
   const details: Delivery = delivery ?? {
     name: data?.customerName ?? "",
     phone: data?.customerPhone ?? "",
