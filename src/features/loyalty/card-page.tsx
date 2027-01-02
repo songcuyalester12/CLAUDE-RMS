@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { pesoExact } from "@/lib/format";
 import { cardQuery, leaveCard } from "./loyalty-service";
 import { CardAlerts, CardPromos } from "./card-promos";
+import { FollowButton } from "./facebook";
 import { QrCode } from "./qr-code";
 import { rememberCard } from "./remembered-card";
 import { Stamps } from "./stamps";
@@ -69,6 +70,7 @@ export function CardPage({ card }: { card: string }) {
       </section>
       <CardAlerts card={card} />
       <CardPromos card={card} />
+      <FollowButton token={card} />
       <section className="rounded-lg border p-4 text-sm">
         <p className="font-medium">Keep your card on your phone</p>
         <p>Android (Chrome): tap the three dots, then “Add to Home screen”.</p>

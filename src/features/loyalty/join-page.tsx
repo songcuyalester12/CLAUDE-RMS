@@ -7,6 +7,7 @@ import { FormError, FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { pesoExact } from "@/lib/format";
+import { FollowButton } from "./facebook";
 import { joinCard, joinInfoQuery } from "./loyalty-service";
 import { rememberCard, rememberedCard } from "./remembered-card";
 
@@ -100,6 +101,7 @@ export function JoinPage({ token }: { token: string }) {
           Get my card
         </Button>
       </form>
+      <FollowButton token={token} />
     </main>
   );
 }

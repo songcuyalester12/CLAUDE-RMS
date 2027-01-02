@@ -19,6 +19,7 @@ import {
   saveProgram,
   type Admin,
 } from "./loyalty-service";
+import { FacebookSetting } from "./facebook";
 import { Promos } from "./promos-panel";
 import { QrCode } from "./qr-code";
 
@@ -57,6 +58,7 @@ export function LoyaltyPage() {
         <>
           <Settings key={branchId} branchId={branchId} data={admin.data} />
           {admin.data.joinToken && <StoreCode token={admin.data.joinToken} />}
+          <FacebookSetting branchId={branchId} />
           <Promos branchId={branchId} />
           <Members branchId={branchId} data={admin.data} />
         </>

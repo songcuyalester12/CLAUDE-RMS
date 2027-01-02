@@ -2823,6 +2823,25 @@ export type Database = {
       loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json }
       loyalty_order: { Args: { _order_id: string }; Returns: Json }
       loyalty_attach: { Args: { _order_id: string; _member_id: string | null }; Returns: undefined }
+      loyalty_facebook: {
+        Args: {
+          _token: string
+        }
+        Returns: string
+      }
+      loyalty_save_facebook: {
+        Args: {
+          _branch_id: string
+          _url: string
+        }
+        Returns: undefined
+      }
+      loyalty_facebook_settings: {
+        Args: {
+          _branch_id: string
+        }
+        Returns: Json
+      }
       loyalty_promos: {
         Args: {
           _card: string

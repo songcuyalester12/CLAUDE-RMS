@@ -339,3 +339,37 @@ it("stops alerts when the card is deleted or moved to a new phone", async () => 
   ]);
   expect(rows).toEqual([]);
 });
+
+it("lets only the owner set the store's Facebook link, shown on both public pages", async () => {
+  const { card: secret } = await join("09171234567");
+  const save = (person: Person, url: string) => call(person, "loyalty_save_facebook", BRUNCH, url);
+  const shown = (value: string) => call<string | null>("anonymous", "loyalty_facebook", value);
+
+  expect(await shown(token)).toBeNull();
+  await expect(save("manager", "https://facebook.com/ricardos")).rejects.toThrow("not_allowed");
+  await save("owner", " www.facebook.com/ricardos ");
+  expect(await shown(token)).toBe("https://www.facebook.com/ricardos");
+  expect(await shown(secret)).toBe("https://www.facebook.com/ricardos");
+  expect(await shown(randomUUID())).toBeNull();
+
+  for (const bad of [
+    "https://evil.example.com/facebook.com/x",
+    "https://facebook.com.evil.example/x",
+    "javascript:alert(1)",
+    "https://facebook.com/",
+  ]) {
+    await expect(save("owner", bad)).rejects.toThrow("facebook_invalid");
+  }
+
+  expect(await call("owner", "loyalty_facebook_settings", BRUNCH)).toEqual({
+    canEdit: true,
+    url: "https://www.facebook.com/ricardos",
+  });
+  expect(await call("manager", "loyalty_facebook_settings", BRUNCH)).toMatchObject({
+    canEdit: false,
+  });
+  await expect(call("cashier", "loyalty_facebook_settings", BRUNCH)).rejects.toThrow("not_allowed");
+
+  await save("owner", "");
+  expect(await shown(token)).toBeNull();
+});
