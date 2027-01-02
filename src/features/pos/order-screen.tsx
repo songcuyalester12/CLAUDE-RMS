@@ -3,25 +3,29 @@ import { Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { FormDialog } from "@/components/shared/form-dialog";
+import { FormError } from "@/components/shared/form-field";
 import { EmptyNote } from "@/components/shared/page-intro";
-import { FormError, FormField } from "@/components/shared/form-field";
-import { Panel } from "@/components/shared/panel";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
 import { checkOnline, useOnline } from "@/lib/online";
 import { pesoExact } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CancelDialog } from "./cancel-dialog";
+import { CashPanel } from "./cash-panel";
 import { ChoiceDialog } from "./choice-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { SplitDialog } from "./split-dialog";
 import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dialogs";
 import { groupLines, type Serving } from "./group-lines";
+import { keepSale } from "./keep-sale";
 import { MenuPicker } from "./menu-picker";
 import { OfflinePaymentDialog } from "./offline-payment-dialog";
-import { useOutbox } from "./outbox";
+import { priceSale } from "./offline-price";
+import { useOutbox, type Sale } from "./outbox";
 import { StaleNote } from "./stale-note";
 import { TextAreaField } from "@/components/shared/text-area-field";
 import { PrintButtons } from "./print-buttons";
@@ -43,6 +47,7 @@ import {
   offlineSetupQuery,
   shiftQuery,
   orderPlace,
+  payOrder,
   readOrder,
   saveOrder,
   sendOrder,
@@ -110,6 +115,12 @@ export function OrderScreen({
   const noteText = note ?? savedNote.data ?? "";
   const [paying, setPaying] = useState(false);
   const [payingOffline, setPayingOffline] = useState(false);
+  // A cash sale taken with one tap without internet, shown until closed.
+  const [kept, setKept] = useState<Sale | null>(null);
+  const [cash, setCash] = useState("");
+  // The dish whose extra buttons are open.
+  const [openLine, setOpenLine] = useState<string | null>(null);
+  const pay = useRecordAction(payOrder);
   const setup = useQuery({ ...offlineSetupQuery(branchId), enabled: can("pos.pay") });
   const shift = useQuery({ ...shiftQuery(branchId), enabled: can("pos.pay") });
   const outbox = useOutbox();
@@ -127,7 +138,8 @@ export function OrderScreen({
   const online = useOnline();
   // Without internet only a new order can be sold; a saved one lives in the database.
   const offlineSale = !online && !exists && orderType !== "delivery" && can("pos.pay");
-  const saving = save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
+  const saving =
+    save.isPending || send.isPending || deliver.isPending || saveNote.isPending || pay.isPending;
   const busy = saving || (!online && !offlineSale);
   const needsInternet = saving || !online;
   const details: Delivery = delivery ?? {
@@ -171,6 +183,42 @@ export function OrderScreen({
   const offered = (menu.data ?? []).filter((dish) =>
     orderType === "dine_in" ? dish.dineIn : dish.takeout,
   );
+
+  const combos = new Set(
+    (menu.data ?? []).filter((dish) => dish.kind === "combo").map((dish) => dish.sizeId),
+  );
+  // The amount to collect, worked out as the database does. A manager's discount is left to it.
+  const priced =
+    setup.data && !data?.managerDiscount
+      ? priceSale(
+          live.map((line) => ({
+            id: line.id,
+            price: line.price,
+            regularPrice: line.regularPrice,
+            isCombo: combos.has(line.sizeId),
+            discounted: false,
+          })),
+          setup.data,
+          orderType === "dine_in" ? "dine_in" : "takeout",
+        )
+      : null;
+  // Service charge is only stored at payment, so an open order is priced here.
+  const total = (isOpen ? priced?.total : data.total) ?? data?.total ?? subtotal;
+  // Cash can finish here with one tap; anything else opens the payment window.
+  const oneTap = can("pos.pay") && method === "cash" && priced !== null;
+  const offlineDetails =
+    setup.data && orderType !== "delivery"
+      ? {
+          branchId,
+          orderType,
+          tableNo,
+          note: noteText,
+          lines: live,
+          combos,
+          setup: setup.data,
+          method: method === "gcash" ? ("gcash" as const) : ("cash" as const),
+        }
+      : null;
 
   /** Saves what is on the screen, taking off `remove`. */
   async function store(remove: string[] = []) {
@@ -256,6 +304,97 @@ export function OrderScreen({
     }
   }
 
+  /** Prints the kitchen's paper for dishes just sent, where the counter printer does that. */
+  function printForKitchen(going: ReadonlySet<string>) {
+    if (going.size === 0 || !printer.connected || !printer.settings.kitchenOnSend) return;
+    // The order is sent even when the paper fails.
+    void readOrder(id)
+      .then((sentOrder) =>
+        print(
+          kitchenSlip(
+            orderPlace(sentOrder),
+            sentOrder.reference,
+            sentOrder.lines
+              .filter((line) => going.has(line.id))
+              .map((line) => kitchenLine(line, sentOrder.lines)),
+            new Date(),
+            noteText,
+          ),
+        ),
+      )
+      .catch((error: Error) => toast.error(error.message));
+  }
+
+  function afterOfflineSale() {
+    setAdded([]);
+    setNote(null);
+    setTable(null);
+    setCash("");
+  }
+
+  /** Opens the payment window, for cards, split bills and ways of paying other than cash. */
+  function openPayment() {
+    if (online) {
+      return void run(async () => {
+        await store();
+        setPaying(true);
+      });
+    }
+    if (!setup.data) return setProblem("This tablet is not ready for sales without internet.");
+    if (!shift.data) return setProblem("No shift was open when the internet stopped.");
+    setProblem(null);
+    setKept(null);
+    setPayingOffline(true);
+  }
+
+  function takePayment() {
+    if (!oneTap) return openPayment();
+    // With nothing to pay there is no money to type in.
+    if (total > 0 && cash === "") return setProblem("Tap the cash received first.");
+    const received = Number(cash);
+    if (received < total) return setProblem("The cash received is less than the total.");
+    if (!online) {
+      if (!offlineDetails) return openPayment();
+      if (!shift.data) return setProblem("No shift was open when the internet stopped.");
+      return void run(async () => {
+        const sale = keepSale(
+          { ...offlineDetails, holders: [], received, reference: "", at: new Date() },
+          printer,
+        );
+        afterOfflineSale();
+        setKept(sale);
+        setPayingOffline(true);
+      });
+    }
+    void run(async () => {
+      const going = new Set(unsent.map((line) => line.id));
+      await store();
+      await pay.mutateAsync({
+        id,
+        parts: [{ method: "cash", amount: total, received, reference: null }],
+        cardholders: [],
+        expectedTotal: total,
+      });
+      setCash("");
+      printForKitchen(going);
+    });
+  }
+
+  function sendToKitchen() {
+    void run(async () => {
+      // Noted before saving, which moves them off the screen's own list.
+      const going = new Set(unsent.map((line) => line.id));
+      await store();
+      const result = await send.mutateAsync(id);
+      printForKitchen(going);
+      toast.success(
+        result.warnings > 0
+          ? "Sent to the kitchen. Stock was short or unknown, so the manager is told."
+          : "Sent to the kitchen.",
+      );
+    });
+  }
+
   function takeOff(lineId: string) {
     // A dish that was never saved only has to leave the screen.
     if (added.some((entry) => entry.id === lineId)) {
@@ -270,138 +409,186 @@ export function OrderScreen({
     return <EmptyNote>{failed ? "Could not load. Check the connection." : "Loading…"}</EmptyNote>;
   }
 
+  const cashPaid = (data?.payments ?? [])
+    .filter((payment) => payment.method === "cash")
+    .reduce((sum, payment) => sum + payment.amount, 0);
+  const change = data?.received == null ? 0 : data.received - cashPaid;
+  const sendButton = (className: string) => (
+    <Button
+      className={cn("h-11 bg-brand px-2 text-white hover:bg-brand/90", className)}
+      disabled={needsInternet || unsent.length === 0}
+      onClick={sendToKitchen}
+    >
+      Send to kitchen
+    </Button>
+  );
+  const loyalty = data && data.status !== "cancelled" && can("pos.pay") && (
+    <OrderLoyalty
+      orderId={id}
+      branchId={branchId}
+      paid={data.status === "paid"}
+      unsaved={added.length > 0}
+    />
+  );
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-      {isOpen ? (
-        <MenuPicker
-          dishes={offered}
-          search={search}
-          picked={picked}
-          leftOf={leftOf}
-          branchId={branchId}
-          allCategories={
-            can("pos.manage") ? [...new Set(menu.data.map((dish) => dish.category))] : undefined
-          }
-          onPick={(dish) =>
-            dish.choices.length > 0
-              ? setChoosing(dish)
-              : setAdded([...added, { id: crypto.randomUUID(), dish }])
-          }
-          {...(online &&
-            (can("pos.pay") || can("pos.manage")) && {
-              onSoldOut: (dish: SellableSize) =>
-                void run(async () => {
-                  await soldOut.mutateAsync({
-                    branchId,
-                    sizeId: dish.sizeId,
-                    soldOut: !dish.soldOut,
-                  });
-                }),
-            })}
-        />
-      ) : (
-        <EmptyNote>This order is {data.status}.</EmptyNote>
-      )}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-0">
+      <div className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:px-2.5 lg:pb-2.5">
+        {isOpen ? (
+          <MenuPicker
+            dishes={offered}
+            search={search}
+            picked={picked}
+            leftOf={leftOf}
+            branchId={branchId}
+            allCategories={
+              can("pos.manage") ? [...new Set(menu.data.map((dish) => dish.category))] : undefined
+            }
+            onPick={(dish) =>
+              dish.choices.length > 0
+                ? setChoosing(dish)
+                : setAdded([...added, { id: crypto.randomUUID(), dish }])
+            }
+            {...(online &&
+              (can("pos.pay") || can("pos.manage")) && {
+                onSoldOut: (dish: SellableSize) =>
+                  void run(async () => {
+                    await soldOut.mutateAsync({
+                      branchId,
+                      sizeId: dish.sizeId,
+                      soldOut: !dish.soldOut,
+                    });
+                  }),
+              })}
+          />
+        ) : (
+          <EmptyNote>This order is {data.status}.</EmptyNote>
+        )}
+      </div>
 
-      <Panel title={data ? data.reference : "New order"}>
-        <div className="space-y-3">
-          <div className="flex gap-2">
-            {(["dine_in", "takeout", "delivery"] as const).map((option) => (
-              <Button
-                key={option}
-                variant={orderType === option ? "default" : "outline"}
-                className="h-11 flex-1"
-                aria-pressed={orderType === option}
-                disabled={!isOpen || lines.length > 0}
-                onClick={() => setType(option)}
-              >
-                {option === "dine_in" ? "Dine-in" : option === "takeout" ? "Takeout" : "Delivery"}
-              </Button>
-            ))}
-          </div>
-          {orderType === "dine_in" &&
-            (floor.data?.tables.length ? (
-              <SelectField
-                label="Table"
-                value={tableNo}
-                disabled={!isOpen}
-                options={[
-                  ...floor.data.tables.map((entry) => ({
-                    value: entry.name,
-                    label:
-                      !entry.seated && entry.booking?.held
-                        ? `${tableLabel(entry.name)} (reserved)`
-                        : tableLabel(entry.name),
-                  })),
-                  // A table typed before the list was made stays as it is.
-                  ...(tableNo && !floor.data.tables.some((entry) => entry.name === tableNo)
-                    ? [{ value: tableNo, label: tableLabel(tableNo) }]
-                    : []),
-                ]}
-                onChange={setTable}
-              />
-            ) : (
-              <FormField
-                label="Table"
-                value={tableNo}
-                maxLength={20}
-                disabled={!isOpen}
-                onChange={(event) => setTable(event.target.value)}
-              />
-            ))}
+      <section
+        aria-label={data ? data.reference : "New order"}
+        className="flex flex-col gap-1.5 rounded-xl border bg-card p-2.5 lg:min-h-0 lg:rounded-none lg:border-y-0 lg:border-r-0"
+      >
+        <div className="flex items-center gap-1.5">
+          {(["dine_in", "takeout", "delivery"] as const).map((option) => (
+            <Button
+              key={option}
+              variant={orderType === option ? "default" : "outline"}
+              className="h-11 flex-1 px-2"
+              aria-pressed={orderType === option}
+              disabled={!isOpen || lines.length > 0}
+              onClick={() => setType(option)}
+            >
+              {option === "dine_in" ? "Dine-in" : option === "takeout" ? "Takeout" : "Delivery"}
+            </Button>
+          ))}
+          {orderType === "dine_in" && (
+            <div className="w-28 shrink-0">
+              {floor.data?.tables.length ? (
+                <SelectField
+                  label="Table"
+                  hideLabel
+                  placeholder="Table"
+                  value={tableNo}
+                  disabled={!isOpen}
+                  options={[
+                    ...floor.data.tables.map((entry) => ({
+                      value: entry.name,
+                      label:
+                        !entry.seated && entry.booking?.held
+                          ? `${tableLabel(entry.name)} (reserved)`
+                          : tableLabel(entry.name),
+                    })),
+                    // A table typed before the list was made stays as it is.
+                    ...(tableNo && !floor.data.tables.some((entry) => entry.name === tableNo)
+                      ? [{ value: tableNo, label: tableLabel(tableNo) }]
+                      : []),
+                  ]}
+                  onChange={setTable}
+                />
+              ) : (
+                <Input
+                  aria-label="Table"
+                  placeholder="Table"
+                  className="h-11 bg-card text-base"
+                  value={tableNo}
+                  maxLength={20}
+                  disabled={!isOpen}
+                  onChange={(event) => setTable(event.target.value)}
+                />
+              )}
+            </div>
+          )}
+        </div>
 
+        <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {data && <p className="text-sm font-semibold">{data.reference}</p>}
           {orderType === "delivery" && (
             <DeliveryFields value={details} disabled={!isOpen} onChange={setDeliveryFields} />
           )}
-
-          {lines.length === 0 && <p className="text-muted-foreground">No dishes yet.</p>}
+          {isOpen && lines.length === 0 && (
+            <p className="py-3 text-muted-foreground">Tap a dish to add it.</p>
+          )}
           <ul className="divide-y">
-            {groupLines(lines).map((group) => (
-              <li key={group.ids[0]} className="space-y-2 py-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn("min-w-0 flex-1", group.cancelled && "line-through opacity-60")}
-                  >
-                    <span className="block font-medium">{group.name}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {group.ids.length} × {pesoExact(group.price)}
-                      {group.cancelled
-                        ? ", cancelled"
-                        : group.ready
-                          ? ", ready"
-                          : group.sent
-                            ? group.inKitchen === false
-                              ? ", not shown in kitchen"
-                              : ", sent to kitchen"
-                            : ""}
-                    </span>
-                    {group.parentId && (
-                      <span className="block text-sm text-muted-foreground">
-                        Extra for {lines.find((line) => line.id === group.parentId)?.name}
-                      </span>
-                    )}
-                    {group.choices?.map((choice) => (
-                      <span key={choice} className="block text-sm">
-                        {choice}
-                      </span>
-                    ))}
-                    {group.note && <span className="block text-sm font-medium">{group.note}</span>}
-                  </span>
-                  {!group.cancelled && isOpen && (
-                    <span className="flex items-center gap-1">
-                      {!group.sent && (
-                        <Button
-                          className="size-11 bg-brand-soft p-0 text-brand hover:bg-brand/20"
-                          disabled={busy}
-                          aria-label={`Remove one ${group.name}`}
-                          onClick={() => takeOff(group.ids[group.ids.length - 1]!)}
-                        >
-                          <Minus aria-hidden="true" />
-                        </Button>
+            {groupLines(lines).map((group) => {
+              const key = group.ids[0]!;
+              const editable = !group.cancelled && isOpen;
+              return (
+                <li key={key} className="space-y-1.5 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className={cn(
+                        "min-h-11 min-w-0 flex-1 rounded text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                        group.cancelled && "line-through opacity-60",
                       )}
-                      <span className="w-7 text-center font-semibold tabular-nums">
-                        {group.ids.length}
+                      disabled={!editable}
+                      aria-expanded={openLine === key}
+                      aria-label={`More for ${group.name}`}
+                      onClick={() => setOpenLine(openLine === key ? null : key)}
+                    >
+                      <span className="block leading-tight font-medium">{group.name}</span>
+                      <span className="block text-sm text-muted-foreground">
+                        {pesoExact(group.price)}
+                        {group.cancelled
+                          ? ", cancelled"
+                          : group.ready
+                            ? ", ready"
+                            : group.sent
+                              ? group.inKitchen === false
+                                ? ", not shown in kitchen"
+                                : ", sent to kitchen"
+                              : ""}
                       </span>
+                      {group.parentId && (
+                        <span className="block text-sm text-muted-foreground">
+                          Extra for {lines.find((line) => line.id === group.parentId)?.name}
+                        </span>
+                      )}
+                      {group.choices?.map((choice) => (
+                        <span key={choice} className="block text-sm">
+                          {choice}
+                        </span>
+                      ))}
+                      {group.note && (
+                        <span className="block text-sm font-medium">{group.note}</span>
+                      )}
+                    </button>
+                    {editable && !group.sent && (
+                      <Button
+                        className="size-11 bg-brand-soft p-0 text-brand hover:bg-brand/20"
+                        disabled={busy}
+                        aria-label={`Remove one ${group.name}`}
+                        onClick={() => takeOff(group.ids[group.ids.length - 1]!)}
+                      >
+                        <Minus aria-hidden="true" />
+                      </Button>
+                    )}
+                    <span className="w-6 text-center font-semibold tabular-nums">
+                      {group.ids.length}
+                    </span>
+                    {editable && (
                       <Button
                         className="size-11 bg-brand p-0 text-white hover:bg-brand/90"
                         disabled={busy}
@@ -418,78 +605,80 @@ export function OrderScreen({
                       >
                         <Plus aria-hidden="true" />
                       </Button>
-                    </span>
-                  )}
-                  <span className="w-20 text-right font-semibold tabular-nums">
-                    {pesoExact(group.price * group.ids.length)}
-                  </span>
-                </div>
-                {!group.cancelled && isOpen && (
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      variant="outline"
-                      className="h-11 bg-card"
-                      disabled={busy}
-                      aria-label={`Add five ${group.name}`}
-                      onClick={() =>
-                        addMore(5, group.sizeId, group.note ?? null, group.parentId ?? null, group)
-                      }
-                    >
-                      +5
-                    </Button>
-                    {!group.sent && (
-                      <>
-                        <NoteDialog
-                          name={group.name}
-                          note={group.note ?? ""}
-                          onSave={(note) => writeNote(group.ids, note)}
-                        />
-                        {!group.parentId && (
-                          <ExtraDialog
-                            name={group.name}
-                            dishes={offered
-                              .filter((dish) => dish.choices.length === 0)
-                              .map((dish) => ({
-                                ...dish,
-                                soldOut: dish.soldOut || leftOf(dish) === 0,
-                              }))}
-                            onPick={(dish) =>
-                              setAdded((current) => [
-                                ...current,
-                                { id: crypto.randomUUID(), dish, parentId: group.ids[0]! },
-                              ])
-                            }
-                          />
-                        )}
-                      </>
                     )}
+                    <span className="w-20 text-right font-semibold tabular-nums">
+                      {pesoExact(group.price * group.ids.length)}
+                    </span>
                   </div>
-                )}
-              </li>
-            ))}
+                  {editable && openLine === key && (
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        variant="outline"
+                        className="h-11 bg-card"
+                        disabled={busy}
+                        aria-label={`Add five ${group.name}`}
+                        onClick={() =>
+                          addMore(
+                            5,
+                            group.sizeId,
+                            group.note ?? null,
+                            group.parentId ?? null,
+                            group,
+                          )
+                        }
+                      >
+                        +5
+                      </Button>
+                      {!group.sent && (
+                        <>
+                          <NoteDialog
+                            name={group.name}
+                            note={group.note ?? ""}
+                            onSave={(note) => writeNote(group.ids, note)}
+                          />
+                          {!group.parentId && (
+                            <ExtraDialog
+                              name={group.name}
+                              dishes={offered
+                                .filter((dish) => dish.choices.length === 0)
+                                .map((dish) => ({
+                                  ...dish,
+                                  soldOut: dish.soldOut || leftOf(dish) === 0,
+                                }))}
+                              onPick={(dish) =>
+                                setAdded((current) => [
+                                  ...current,
+                                  { id: crypto.randomUUID(), dish, parentId: group.ids[0]! },
+                                ])
+                              }
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-
-          <TextAreaField
-            label="Note (optional)"
-            placeholder="Type anything the staff should know"
-            maxLength={200}
-            value={noteText}
-            disabled={!isOpen}
-            onChange={(event) => setNote(event.target.value)}
-          />
-
+          {noteText && <p className="py-1 text-sm font-medium">Note: {noteText}</p>}
           {savings > 0 && (
-            <p className="flex justify-between border-t pt-3 text-sm font-medium text-brand-text">
+            <p className="flex justify-between py-1 text-sm font-medium text-brand-text">
               <span>Promo savings</span>
               <span>-{pesoExact(savings)}</span>
             </p>
           )}
-          <p className="flex items-center justify-between rounded-lg bg-accent px-3 py-3 font-semibold">
-            <span>{data?.status === "paid" ? "Paid" : "Total"}</span>
-            <span className="text-2xl font-bold tabular-nums">
-              {pesoExact(data?.total ?? subtotal)}
-            </span>
-          </p>
+          {isOpen && (priced?.service ?? 0) > 0 && (
+            <p className="flex justify-between py-1 text-sm">
+              <span>Service charge</span>
+              <span>{pesoExact(priced!.service)}</span>
+            </p>
+          )}
+          {isOpen && Boolean(data?.managerDiscount) && (
+            <p className="py-1 text-sm font-medium text-brand-text">
+              The manager's discount is taken off at payment.
+            </p>
+          )}
           {data && data.refund > 0 && (
             <p className="font-medium text-destructive">
               To return to the customer: {pesoExact(data.refund)}
@@ -508,171 +697,198 @@ export function OrderScreen({
                 : "This order was saved before the internet stopped. Record its payment when the internet is back. Do not enter it again as a new order."}
             </p>
           )}
-          <FormError message={problem} />
+          {!isOpen && <div className="py-2">{loyalty}</div>}
+        </div>
+        <FormError message={problem} />
 
-          {isOpen && (
-            <div className="grid grid-cols-2 gap-2">
-              {can("pos.pay") && (
-                <>
-                  <div
-                    className="col-span-2 flex flex-wrap gap-2"
-                    role="group"
-                    aria-label="Way of paying"
-                  >
-                    {(online ? methods : (["cash", "gcash"] as const)).map((option) => (
-                      <Button
-                        key={option}
-                        variant="outline"
-                        className={cn(
-                          "h-11 flex-1 bg-card px-2",
-                          method === option && "border-brand bg-brand-soft text-brand",
-                        )}
-                        aria-pressed={method === option}
-                        onClick={() => setMethod(option)}
-                      >
-                        {methodName[option]}
-                      </Button>
-                    ))}
-                  </div>
-                  <Button
-                    className="col-span-2 h-14 bg-pos-action text-lg font-bold text-white hover:bg-pos-action/90"
-                    disabled={busy || live.length === 0 || data?.cancelWaiting}
-                    onClick={() => {
-                      if (online) {
-                        return void run(async () => {
-                          await store();
-                          setPaying(true);
-                        });
-                      }
-                      if (!setup.data) {
-                        return setProblem("This tablet is not ready for sales without internet.");
-                      }
-                      if (!shift.data) {
-                        return setProblem("No shift was open when the internet stopped.");
-                      }
-                      setProblem(null);
-                      setPayingOffline(true);
-                    }}
-                  >
-                    Take payment
+        {isOpen && (
+          <div className="flex gap-1.5">
+            <FormDialog
+              title="Note on the order"
+              trigger={
+                <Button variant="outline" className="h-11 flex-1 bg-card px-2">
+                  {noteText ? "Note ✓" : "Note"}
+                </Button>
+              }
+            >
+              {(close) => (
+                <div className="space-y-3">
+                  <TextAreaField
+                    label="Note (optional)"
+                    placeholder="Type anything the staff should know"
+                    maxLength={200}
+                    value={noteText}
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                  <Button className="h-11 w-full" onClick={close}>
+                    Done
                   </Button>
-                </>
+                </div>
               )}
-              <Button
-                className="h-12 bg-brand text-white hover:bg-brand/90"
-                disabled={needsInternet || unsent.length === 0}
-                onClick={() =>
-                  void run(async () => {
-                    // Noted before saving, which moves them off the screen's own list.
-                    const going = new Set(unsent.map((line) => line.id));
-                    await store();
-                    const result = await send.mutateAsync(id);
-                    if (printer.connected && printer.settings.kitchenOnSend) {
-                      // The order is sent even when the paper fails.
-                      void readOrder(id)
-                        .then((sentOrder) =>
-                          print(
-                            kitchenSlip(
-                              orderPlace(sentOrder),
-                              sentOrder.reference,
-                              sentOrder.lines
-                                .filter((line) => going.has(line.id))
-                                .map((line) => kitchenLine(line, sentOrder.lines)),
-                              new Date(),
-                              noteText,
-                            ),
-                          ),
-                        )
-                        .catch((error: Error) => toast.error(error.message));
-                    }
-                    toast.success(
-                      result.warnings > 0
-                        ? "Sent to the kitchen. Stock was short or unknown, so the manager is told."
-                        : "Sent to the kitchen.",
-                    );
-                  })
-                }
-              >
-                Send to kitchen
-              </Button>
+            </FormDialog>
+            {can("pos.pay") && (
               <Button
                 variant="outline"
-                className="h-12 bg-card"
-                disabled={
-                  needsInternet ||
-                  (added.length === 0 && table === null && delivery === null && note === null) ||
-                  live.length === 0
-                }
-                onClick={() =>
-                  void run(async () => {
-                    await store();
-                    toast.success("Order saved.");
-                  })
-                }
+                className="h-11 flex-1 bg-card px-2"
+                disabled={busy || live.length === 0 || data?.cancelWaiting}
+                onClick={openPayment}
               >
-                Save for later
+                Senior / PWD
               </Button>
-            </div>
-          )}
+            )}
+            {can("pos.pay") && sendButton("flex-[1.4]")}
+            <FormDialog
+              title="More for this order"
+              trigger={
+                <Button variant="outline" className="h-11 flex-1 bg-card px-2">
+                  More ⋯
+                </Button>
+              }
+            >
+              {() => (
+                <div className="space-y-3">
+                  <Button
+                    variant="outline"
+                    className="h-11 w-full bg-card"
+                    disabled={
+                      needsInternet ||
+                      (added.length === 0 &&
+                        table === null &&
+                        delivery === null &&
+                        note === null) ||
+                      live.length === 0
+                    }
+                    onClick={() =>
+                      void run(async () => {
+                        await store();
+                        toast.success("Order saved.");
+                      })
+                    }
+                  >
+                    Save for later
+                  </Button>
+                  {live.length > 1 && (
+                    <SplitDialog
+                      lines={live}
+                      disabled={needsInternet || Boolean(data?.cancelWaiting)}
+                      onSplit={{
+                        save: async () => {
+                          await store();
+                          return id;
+                        },
+                        open: onOpen,
+                      }}
+                    />
+                  )}
+                  {data && (
+                    <MergeDialog
+                      order={data}
+                      others={(list.data ?? [])
+                        .filter(
+                          (other) =>
+                            other.id !== id &&
+                            other.status === "open" &&
+                            other.orderType === orderType,
+                        )
+                        .map((other) => ({
+                          id: other.id,
+                          label: `${orderPlace(other)}, ${other.reference}`,
+                        }))}
+                      disabled={needsInternet || added.length > 0 || data.cancelWaiting}
+                      onMerged={onOpen}
+                    />
+                  )}
+                  {data && can("pos.manage") && (
+                    <DiscountDialog orderId={id} current={data.managerDiscount} />
+                  )}
+                  {data && live.some((line) => line.sent) && !data.cancelWaiting && (
+                    <CancelDialog
+                      orderId={id}
+                      lines={live.filter((line) => line.sent)}
+                      paid={false}
+                    />
+                  )}
+                  {loyalty}
+                  {data && (
+                    <PrintButtons
+                      order={data}
+                      unsaved={added.length > 0}
+                      save={() => store()}
+                      note={noteText}
+                      canPrice={can("pos.pay")}
+                    />
+                  )}
+                </div>
+              )}
+            </FormDialog>
+          </div>
+        )}
 
-          {isOpen && live.length > 1 && (
-            <SplitDialog
-              lines={live}
-              disabled={needsInternet || Boolean(data?.cancelWaiting)}
-              onSplit={{
-                save: async () => {
-                  await store();
-                  return id;
-                },
-                open: onOpen,
-              }}
-            />
-          )}
-          {data && data.status === "open" && (
-            <MergeDialog
-              order={data}
-              others={(list.data ?? [])
-                .filter(
-                  (other) =>
-                    other.id !== id && other.status === "open" && other.orderType === orderType,
-                )
-                .map((other) => ({
-                  id: other.id,
-                  label: `${orderPlace(other)}, ${other.reference}`,
-                }))}
-              disabled={needsInternet || added.length > 0 || data.cancelWaiting}
-              onMerged={onOpen}
-            />
-          )}
-          {data && data.status === "open" && can("pos.manage") && (
-            <DiscountDialog orderId={id} current={data.managerDiscount} />
-          )}
-          {data && live.some((line) => line.sent) && !data.cancelWaiting && (
-            <CancelDialog
-              orderId={id}
-              lines={live.filter((line) => line.sent)}
-              paid={data.status === "paid"}
-            />
-          )}
-          {data && data.status !== "cancelled" && can("pos.pay") && (
-            <OrderLoyalty
-              orderId={id}
-              branchId={branchId}
-              paid={data.status === "paid"}
-              unsaved={added.length > 0}
-            />
-          )}
-          {data && (
+        <p className="flex items-center justify-between rounded-lg bg-accent px-3 py-1 font-semibold">
+          <span>{data?.status === "paid" ? "Paid" : "Total"}</span>
+          <span className="text-3xl font-bold tabular-nums">{pesoExact(total)}</span>
+        </p>
+
+        {isOpen && can("pos.pay") && (
+          <>
+            {oneTap && live.length > 0 && (
+              <CashPanel total={total} value={cash} onChange={setCash} />
+            )}
+            <div className="flex gap-1.5" role="group" aria-label="Way of paying">
+              {(online ? methods : (["cash", "gcash"] as const)).map((option) => (
+                <Button
+                  key={option}
+                  variant="outline"
+                  className={cn(
+                    "h-11 flex-1 bg-card px-1",
+                    method === option && "border-brand bg-brand-soft text-brand",
+                  )}
+                  aria-pressed={method === option}
+                  onClick={() => setMethod(option)}
+                >
+                  {methodName[option]}
+                </Button>
+              ))}
+            </div>
+            <Button
+              className="h-14 shrink-0 bg-pos-action text-xl font-bold text-white hover:bg-pos-action/90"
+              disabled={busy || live.length === 0 || data?.cancelWaiting}
+              onClick={takePayment}
+            >
+              Take payment
+            </Button>
+          </>
+        )}
+        {isOpen && !can("pos.pay") && sendButton("h-14 shrink-0 text-lg font-bold")}
+
+        {data && data.status === "paid" && (
+          <>
+            {change > 0 && (
+              <p className="text-center text-3xl font-bold text-brand">
+                Change {pesoExact(change)}
+              </p>
+            )}
             <PrintButtons
               order={data}
-              unsaved={added.length > 0}
+              unsaved={false}
               save={() => store()}
               note={noteText}
               canPrice={can("pos.pay")}
             />
-          )}
-        </div>
-      </Panel>
+            {live.some((line) => line.sent) && !data.cancelWaiting && (
+              <CancelDialog orderId={id} lines={live.filter((line) => line.sent)} paid />
+            )}
+          </>
+        )}
+        {!isOpen && (
+          <Button
+            className="h-14 shrink-0 bg-pos-action text-xl font-bold text-white hover:bg-pos-action/90"
+            onClick={() => onOpen(crypto.randomUUID())}
+          >
+            Next order
+          </Button>
+        )}
+      </section>
 
       <ChoiceDialog
         dish={choosing}
@@ -687,28 +903,13 @@ export function OrderScreen({
       />
       <OfflinePaymentDialog
         open={payingOffline}
-        onClose={() => setPayingOffline(false)}
-        onSaved={() => {
-          setAdded([]);
-          setNote(null);
-          setTable(null);
+        onClose={() => {
+          setPayingOffline(false);
+          setKept(null);
         }}
-        details={
-          setup.data && orderType !== "delivery"
-            ? {
-                branchId,
-                orderType,
-                tableNo,
-                note: noteText,
-                lines: live,
-                combos: new Set(
-                  menu.data.filter((dish) => dish.kind === "combo").map((dish) => dish.sizeId),
-                ),
-                setup: setup.data,
-                method: method === "gcash" ? "gcash" : "cash",
-              }
-            : null
-        }
+        onSaved={afterOfflineSale}
+        details={offlineDetails}
+        paid={kept}
       />
       {data && (
         <PaymentDialog

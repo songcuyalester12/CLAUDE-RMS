@@ -111,7 +111,16 @@ function Rows({ items }: { items: Item[] }) {
   );
 }
 
-export function RestockList({ branchId, station }: { branchId: string; station: RestockStation }) {
+export function RestockList({
+  branchId,
+  station,
+  compact = false,
+}: {
+  branchId: string;
+  station: RestockStation;
+  /** A small button that opens the list, for screens short of room. */
+  compact?: boolean;
+}) {
   const query = useQuery(listQuery(branchId, station));
   const items = query.data;
   // What the person already pressed OK on. Reopening the screen reminds them again.
@@ -131,13 +140,29 @@ export function RestockList({ branchId, station }: { branchId: string; station: 
   }, [items]);
 
   if (!items?.length) return null;
+  const out = items.filter((item) => item.status === "out").length;
   return (
-    <section className="rounded-lg border-2 border-warning bg-card p-4">
-      <h2 className="font-semibold">To restock ({items.length})</h2>
-      {/* Scrolls when long, so the orders below stay in reach. */}
-      <div className="max-h-44 overflow-y-auto">
-        <Rows items={items} />
-      </div>
+    <section className={compact ? "" : "rounded-lg border-2 border-warning bg-card p-4"}>
+      {compact ? (
+        <FormDialog
+          title={`To restock (${items.length})`}
+          trigger={
+            <Button variant="outline" className="h-11 border-destructive bg-card text-destructive">
+              ⚠ {out > 0 ? `${out} out of stock` : `${items.length} low`}
+            </Button>
+          }
+        >
+          {() => <Rows items={items} />}
+        </FormDialog>
+      ) : (
+        <>
+          <h2 className="font-semibold">To restock ({items.length})</h2>
+          {/* Scrolls when long, so the orders below stay in reach. */}
+          <div className="max-h-44 overflow-y-auto">
+            <Rows items={items} />
+          </div>
+        </>
+      )}
       <Dialog open={popup.length > 0} onOpenChange={(open) => !open && setPopup([])}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>

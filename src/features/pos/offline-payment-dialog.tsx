@@ -1,23 +1,21 @@
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { FormDialog } from "@/components/shared/form-dialog";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
-import { print, usePrinter } from "@/features/printing/printer";
-import { kitchenSlip } from "@/features/printing/slips";
+import { usePrinter } from "@/features/printing/printer";
 import { pesoExact } from "@/lib/format";
 import { CardholderFields, complete } from "./cardholder-fields";
 import type { Serving } from "./group-lines";
 import { priceSale } from "./offline-price";
-import { buildSale, toOrder, type OfflineSetup } from "./offline-sale";
-import { addSale, type Sale } from "./outbox";
+import { keepSale } from "./keep-sale";
+import { toOrder, type OfflineSetup } from "./offline-sale";
+import type { Sale } from "./outbox";
 import { methodName } from "./payments";
-import { orderPlace, type Cardholder } from "./pos-service";
+import type { Cardholder } from "./pos-service";
 import { PrintButtons } from "./print-buttons";
-import { kitchenLine } from "./slip-lines";
 
-interface Details {
+export interface OfflineDetails {
   branchId: string;
   orderType: "dine_in" | "takeout";
   tableNo: string;
@@ -34,17 +32,52 @@ export function OfflinePaymentDialog({
   onClose,
   onSaved,
   details,
+  paid,
 }: {
   open: boolean;
   onClose: () => void;
   /** Called once the sale is kept, so the screen can clear. */
   onSaved: () => void;
-  details: Details | null;
+  details: OfflineDetails | null;
+  /** A sale already taken with one tap; only its result is shown. */
+  paid: Sale | null;
 }) {
   return (
     <FormDialog title="Payment without internet" open={open} onClose={onClose}>
-      {(close) => details && <Form details={details} close={close} onSaved={onSaved} />}
+      {(close) =>
+        paid ? (
+          <Done sale={paid} close={close} />
+        ) : (
+          details && <Form details={details} close={close} onSaved={onSaved} />
+        )
+      }
     </FormDialog>
+  );
+}
+
+function Done({ sale, close }: { sale: Sale; close: () => void }) {
+  const change = sale.received === null ? 0 : sale.received - sale.total;
+  return (
+    <div className="space-y-4">
+      <p className="text-lg font-semibold">
+        {sale.ref}: paid {pesoExact(sale.total)}
+      </p>
+      {change > 0 && <p className="text-2xl font-semibold">Change {pesoExact(change)}</p>}
+      <p className="text-sm">
+        Saved on this tablet. It uploads by itself when the internet is back. The kitchen gets this
+        order only on paper.
+      </p>
+      <PrintButtons
+        order={toOrder(sale)}
+        unsaved={false}
+        save={() => Promise.resolve()}
+        note={sale.note}
+        canPrice
+      />
+      <Button className="h-11 w-full" onClick={close}>
+        Done
+      </Button>
+    </div>
   );
 }
 
@@ -53,7 +86,7 @@ function Form({
   close,
   onSaved,
 }: {
-  details: Details;
+  details: OfflineDetails;
   close: () => void;
   onSaved: () => void;
 }) {
@@ -67,32 +100,7 @@ function Form({
   const [problem, setProblem] = useState<string | null>(null);
   const [sale, setSale] = useState<Sale | null>(null);
 
-  if (sale) {
-    const paid = toOrder(sale);
-    const change = sale.received === null ? 0 : sale.received - sale.total;
-    return (
-      <div className="space-y-4">
-        <p className="text-lg font-semibold">
-          {sale.ref}: paid {pesoExact(sale.total)}
-        </p>
-        {change > 0 && <p className="text-2xl font-semibold">Change {pesoExact(change)}</p>}
-        <p className="text-sm">
-          Saved on this tablet. It uploads by itself when the internet is back. The kitchen gets
-          this order only on paper.
-        </p>
-        <PrintButtons
-          order={paid}
-          unsaved={false}
-          save={() => Promise.resolve()}
-          note={sale.note}
-          canPrice
-        />
-        <Button className="h-11 w-full" onClick={close}>
-          Done
-        </Button>
-      </div>
-    );
-  }
+  if (sale) return <Done sale={sale} close={close} />;
 
   const priced = priceSale(
     order.lines.map((line) => ({
@@ -113,30 +121,20 @@ function Form({
       return setProblem("Finish the senior or PWD card, or remove it.");
     }
     try {
-      const saved = addSale(
-        buildSale({
-          ...order,
-          holders,
-          method,
-          received: Number(received),
-          reference,
-          at: new Date(),
-        }),
+      setSale(
+        keepSale(
+          {
+            ...order,
+            holders,
+            method,
+            received: Number(received),
+            reference,
+            at: new Date(),
+          },
+          printer,
+        ),
       );
-      setSale(saved);
       onSaved();
-      if (printer.connected && printer.settings.kitchenOnSend) {
-        const lines = toOrder(saved).lines;
-        void print(
-          kitchenSlip(
-            orderPlace(saved),
-            saved.ref,
-            lines.map((line) => kitchenLine(line, lines)),
-            new Date(),
-            saved.note,
-          ),
-        ).catch((error: Error) => toast.error(error.message));
-      }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Please try again.");
     }

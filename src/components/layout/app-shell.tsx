@@ -9,6 +9,7 @@ import { canOpen } from "@/features/access/access";
 import { OfflineSales } from "@/features/pos/offline-sales";
 import { useAccess } from "@/features/access/access-context";
 import { keepAppOnDevice } from "@/lib/keep-app";
+import { cn } from "@/lib/utils";
 import { useOnline } from "@/lib/online";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
@@ -16,12 +17,22 @@ import { AppSidebar } from "./app-sidebar";
 export function AppShell({ children }: { children: ReactNode }) {
   const online = useOnline();
   useEffect(() => keepAppOnDevice(), []);
+  // The cashier screen takes the whole tablet: no title bar, and the menu stays closed.
+  const selling =
+    useRouterState({ select: (state) => state.location.pathname }) === "/point-of-sale";
   return (
     <SidebarProvider>
-      <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader />
-        <main className="mx-auto w-full max-w-[90rem] flex-1 p-4 sm:p-6">
+      <AppSidebar hidden={selling} />
+      <div className={cn("flex min-w-0 flex-1 flex-col", selling && "lg:h-dvh")}>
+        <div className={cn(selling && "lg:hidden")}>
+          <AppHeader />
+        </div>
+        <main
+          className={cn(
+            "mx-auto w-full flex-1",
+            selling ? "p-2 lg:flex lg:min-h-0 lg:flex-col lg:p-0" : "max-w-[90rem] p-4 sm:p-6",
+          )}
+        >
           {!online && (
             <p
               role="status"

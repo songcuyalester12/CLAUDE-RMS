@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Plus, UtensilsCrossed } from "lucide-react";
+import { Plus, SlidersHorizontal, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 
+import { FormDialog } from "@/components/shared/form-dialog";
 import { EmptyNote } from "@/components/shared/page-intro";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,7 +16,7 @@ import { categoryLayoutQuery, dishName, type SellableSize } from "./pos-service"
 import { promoPercent, readShowPhotos, writeShowPhotos } from "./pos-view";
 
 const chip =
-  "h-11 rounded-full border px-5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
+  "h-11 shrink-0 rounded-full border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
 
 /** Every dish on sale, by category. One tap adds one serving. */
 export function MenuPicker({
@@ -44,6 +45,8 @@ export function MenuPicker({
   const [marking, setMarking] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [photos, setPhotos] = useState(readShowPhotos);
+  // No empty picture boxes when no dish has a picture yet.
+  const pictured = photos && dishes.some((dish) => dish.imagePath);
   const { data: urls = {} } = useQuery({
     ...photosQuery(dishes.flatMap((dish) => dish.imagePath ?? [])),
     enabled: photos,
@@ -69,45 +72,69 @@ export function MenuPicker({
     );
   }
   return (
-    <div className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {[null, ...categories].map((name) => (
-          <button
-            key={name ?? "all"}
-            type="button"
-            className={cn(chip, category === name ? "border-brand bg-brand text-white" : "bg-card")}
-            aria-pressed={category === name}
-            onClick={() => setChosen(name)}
-          >
-            {name ?? "All items"}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-11 items-center gap-2">
-          <Switch
-            id="show-photos"
-            className="data-[state=checked]:bg-brand"
-            checked={photos}
-            onCheckedChange={(next) => {
-              setPhotos(next);
-              writeShowPhotos(next);
-            }}
-          />
-          <Label htmlFor="show-photos">Show photos</Label>
+    <div className="min-w-0 space-y-2">
+      <div className="sticky top-0 z-10 flex items-center gap-2 bg-background py-1">
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+          {[null, ...categories].map((name) => (
+            <button
+              key={name ?? "all"}
+              type="button"
+              className={cn(
+                chip,
+                category === name ? "border-brand bg-brand text-white" : "bg-card",
+              )}
+              aria-pressed={category === name}
+              onClick={() => setChosen(name)}
+            >
+              {name ?? "All items"}
+            </button>
+          ))}
         </div>
-        {onSoldOut && (
-          <Button
-            variant={marking ? "default" : "outline"}
-            className="h-11"
-            aria-pressed={marking}
-            onClick={() => setMarking(!marking)}
-          >
-            {marking ? "Done marking" : "Mark sold out"}
+        {marking ? (
+          <Button className="h-11" onClick={() => setMarking(false)}>
+            Done marking
           </Button>
-        )}
-        {allCategories && (
-          <CategoryDialog branchId={branchId} names={allCategories} layout={layout} />
+        ) : (
+          <FormDialog
+            title="Menu options"
+            trigger={
+              <Button variant="outline" className="size-11 bg-card p-0" aria-label="Menu options">
+                <SlidersHorizontal aria-hidden="true" />
+              </Button>
+            }
+          >
+            {(close) => (
+              <div className="grid gap-3">
+                <div className="flex h-11 items-center gap-2">
+                  <Switch
+                    id="show-photos"
+                    className="data-[state=checked]:bg-brand"
+                    checked={photos}
+                    onCheckedChange={(next) => {
+                      setPhotos(next);
+                      writeShowPhotos(next);
+                    }}
+                  />
+                  <Label htmlFor="show-photos">Show photos</Label>
+                </div>
+                {onSoldOut && (
+                  <Button
+                    variant="outline"
+                    className="h-11 bg-card"
+                    onClick={() => {
+                      setMarking(true);
+                      close();
+                    }}
+                  >
+                    Mark sold out
+                  </Button>
+                )}
+                {allCategories && (
+                  <CategoryDialog branchId={branchId} names={allCategories} layout={layout} />
+                )}
+              </div>
+            )}
+          </FormDialog>
         )}
       </div>
       {marking && (
@@ -116,7 +143,7 @@ export function MenuPicker({
         </p>
       )}
       {shown.length === 0 && <EmptyNote>No dish has that name.</EmptyNote>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
         {shown.map((dish) => {
           const left = leftOf(dish);
           const none = dish.soldOut || left === 0;
@@ -151,7 +178,7 @@ export function MenuPicker({
               disabled={none && !marking}
               onClick={() => (marking ? onSoldOut?.(dish) : onPick(dish))}
             >
-              {photos && (
+              {pictured && (
                 <span className="relative flex aspect-[4/3] w-full items-center justify-center border-b bg-muted/40">
                   {url ? (
                     <img src={url} alt="" className="absolute inset-0 size-full object-cover" />
@@ -164,8 +191,8 @@ export function MenuPicker({
                   <span className="absolute inset-x-2 top-2 flex items-start gap-1">{badges}</span>
                 </span>
               )}
-              <span className="flex w-full flex-1 flex-col gap-1 p-3">
-                {!photos && <span className="flex gap-1 empty:hidden">{badges}</span>}
+              <span className="flex min-h-28 w-full flex-1 flex-col gap-1 p-2.5">
+                {!pictured && <span className="flex gap-1 empty:hidden">{badges}</span>}
                 <span className="font-medium">{dishName(dish)}</span>
                 {none && <span className="text-sm font-semibold text-destructive">Sold out</span>}
                 <span className="mt-auto flex items-end justify-between gap-2">

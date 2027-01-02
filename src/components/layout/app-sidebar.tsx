@@ -19,7 +19,7 @@ import { canOpen } from "@/features/access/access";
 import { useAccess } from "@/features/access/access-context";
 import { BrandMark } from "./brand-mark";
 
-export function AppSidebar() {
+export function AppSidebar({ hidden = false }: { hidden?: boolean }) {
   const { access, shownRole } = useAccess();
   const { setOpenMobile } = useSidebar();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -30,7 +30,7 @@ export function AppSidebar() {
   const groups = [...new Set(visible.map((module) => module.group))];
 
   return (
-    <Sidebar collapsible="icon" className="border-sidebar-border">
+    <Sidebar collapsible={hidden ? "offcanvas" : "icon"} className="border-sidebar-border">
       <SidebarHeader className="items-center border-b border-sidebar-border py-3">
         <BrandMark className="size-16 group-data-[collapsible=icon]:size-8" />
         <div className="text-center leading-none group-data-[collapsible=icon]:hidden">

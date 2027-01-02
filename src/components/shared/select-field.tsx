@@ -17,6 +17,8 @@ interface SelectFieldProps<Value extends string> {
   placeholder?: string;
   hint?: string;
   disabled?: boolean;
+  /** Keeps the label for screen readers only, where space is tight. */
+  hideLabel?: boolean;
 }
 
 /** A labelled dropdown inside a form, sized for touch. */
@@ -28,11 +30,14 @@ export function SelectField<Value extends string>({
   placeholder = "Choose",
   hint,
   disabled = false,
+  hideLabel = false,
 }: SelectFieldProps<Value>) {
   const id = useId();
   return (
     <div className="min-w-0 space-y-1.5">
-      <Label id={id}>{label}</Label>
+      <Label id={id} className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </Label>
       <Select
         value={value}
         disabled={disabled}

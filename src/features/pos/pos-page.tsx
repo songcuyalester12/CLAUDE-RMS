@@ -3,11 +3,14 @@ import { Plus, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { BrandMark } from "@/components/layout/brand-mark";
+import { UserMenu } from "@/components/layout/user-menu";
+import { ViewAs } from "@/components/layout/view-as";
+import { FormDialog } from "@/components/shared/form-dialog";
 import { EmptyNote } from "@/components/shared/page-intro";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { pesoExact } from "@/lib/format";
@@ -127,21 +130,100 @@ export function PosPage() {
     });
   }
 
+  // Tabs used all day stay on the bar; the rest wait behind More.
+  const onBar: View[] = ["order", "list", "tables", "requests", "shift"];
+  const inMore = tabs.filter((tab) => !onBar.includes(tab.id));
+  const attention = cancelWaiting + (overview.data?.waiting.length ?? 0);
+  const tabClass = (id: View) =>
+    cn(
+      "h-12 shrink-0 border-b-4 border-transparent px-2 text-sm font-semibold whitespace-nowrap text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+      view === id && "border-brand text-brand",
+    );
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-3">
+    <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:gap-0">
+      <div className="flex flex-wrap items-center gap-1.5 border-b bg-card px-2 py-0.5">
         <h1 className="sr-only">Point of Sale</h1>
-        <div className="flex items-center gap-2">
-          <BrandMark className="size-12" />
-          <p className="text-2xl leading-none font-bold" aria-hidden="true">
-            <span className="text-brand">Ka</span>
-            <span className="text-pos-action">Hapsay</span>
-            <span className="block text-xs font-medium tracking-widest text-muted-foreground">
-              POS SYSTEM
-            </span>
-          </p>
-        </div>
-        <div className="relative min-w-52 flex-1">
+        <SidebarTrigger
+          className="hidden size-11 border lg:inline-flex [&_svg]:size-5"
+          aria-label="Show or hide the menu"
+        />
+        <BrandMark className="size-9" />
+        {tabs
+          .filter((tab) => onBar.includes(tab.id))
+          .map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={tabClass(tab.id)}
+              aria-pressed={view === tab.id}
+              onClick={() => setView(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        <FormDialog
+          title="More"
+          trigger={
+            <button
+              type="button"
+              className={cn(
+                tabClass(view),
+                onBar.includes(view) && "border-transparent text-muted-foreground",
+              )}
+            >
+              More ▾
+              {attention > 0 && (
+                <span className="ml-1 rounded-full bg-destructive px-1.5 text-destructive-foreground">
+                  {attention}
+                </span>
+              )}
+            </button>
+          }
+        >
+          {(close) => (
+            <div className="grid gap-2">
+              {inMore.map((tab) => (
+                <Button
+                  key={tab.id}
+                  variant={view === tab.id ? "default" : "outline"}
+                  className="h-11"
+                  onClick={() => {
+                    setView(tab.id);
+                    close();
+                  }}
+                >
+                  {tab.label}
+                </Button>
+              ))}
+              {can("staff_meal.record") && <StaffMealButton branchId={branchId} />}
+              {can("pos.manage") && <RestockSettings branchId={branchId} />}
+              {branches.length > 1 && (
+                <SelectField
+                  label="Branch"
+                  value={branchId}
+                  options={branches.map((branch) => ({
+                    value: branch.id,
+                    label: branchLabel(branch, access.branches),
+                  }))}
+                  onChange={(next) =>
+                    leave(() => {
+                      setBranchId(next);
+                      setOrderId(crypto.randomUUID());
+                    })
+                  }
+                />
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <ViewAs />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {formatDateTime(now)} • {access.fullName}
+              </p>
+            </div>
+          )}
+        </FormDialog>
+        <div className="relative min-w-32 flex-1">
           <Search
             className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground"
             aria-hidden="true"
@@ -150,7 +232,7 @@ export function PosPage() {
             type="search"
             aria-label="Search dish name"
             className="h-11 bg-card pl-9 text-base"
-            placeholder="Search dish name…"
+            placeholder="Search"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -158,59 +240,19 @@ export function PosPage() {
             }}
           />
         </div>
-        <div className="ml-auto flex flex-col items-end gap-2">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">{formatDateTime(now)}</span> •{" "}
-            {access.fullName}
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <PrinterButton counter />
-            {can("staff_meal.record") && <StaffMealButton branchId={branchId} />}
-            {can("pos.manage") && <RestockSettings branchId={branchId} />}
-            <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
-              <Plus aria-hidden="true" /> New order
-            </Button>
-          </div>
+        <RestockList key={branchId} branchId={branchId} station="counter" compact />
+        <PrinterButton counter />
+        <Button className="h-11" onClick={() => show(crypto.randomUUID())}>
+          <Plus aria-hidden="true" /> New order
+        </Button>
+        <div className="hidden lg:block">
+          <UserMenu />
         </div>
-      </div>
-      {branches.length > 1 && (
-        <div className="max-w-xs">
-          <SelectField
-            label="Branch"
-            value={branchId}
-            options={branches.map((branch) => ({
-              value: branch.id,
-              label: branchLabel(branch, access.branches),
-            }))}
-            onChange={(next) =>
-              leave(() => {
-                setBranchId(next);
-                setOrderId(crypto.randomUUID());
-              })
-            }
-          />
-        </div>
-      )}
-      <div className="flex flex-wrap gap-1 border-b">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={cn(
-              "h-11 border-b-4 border-transparent px-4 text-sm font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-              view === tab.id && "border-brand font-bold text-brand",
-            )}
-            aria-pressed={view === tab.id}
-            onClick={() => setView(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
       {view !== "requests" && claims.data?.[0] && (
         <button
           type="button"
-          className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border-2 border-success bg-card px-4 py-2 text-left"
+          className="flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-lg border-2 border-success bg-card px-4 py-2 text-left"
           onClick={() => setView("requests")}
         >
           <span className="rounded bg-success px-2 text-sm font-semibold text-white">FREE</span>
@@ -221,10 +263,8 @@ export function PosPage() {
         </button>
       )}
 
-      <RestockList key={branchId} branchId={branchId} station="counter" />
-
       {/* Kept while another tab is open, so dishes not yet saved are not lost. */}
-      <div hidden={view !== "order"}>
+      <div className="lg:min-h-0 lg:flex-1" hidden={view !== "order"}>
         <OrderScreen
           key={orderId}
           id={orderId}
@@ -235,39 +275,43 @@ export function PosPage() {
           search={search}
         />
       </div>
-      {view === "list" && (
-        <OrderList
-          orders={good}
-          empty={orders.error?.message ?? "No open orders, and nothing paid in the last week."}
-          onOpen={show}
-        />
-      )}
-      {view === "cancelled" && (
-        <OrderList
-          orders={cancelled}
-          empty={orders.error?.message ?? "No cancelled orders in the last week."}
-          onOpen={show}
-        />
-      )}
-      {view === "tables" && (
-        <TableMap
-          key={branchId}
-          branchId={branchId}
-          orders={open}
-          onOpen={show}
-          onNew={(table) => show(crypto.randomUUID(), table)}
-        />
-      )}
-      {view === "requests" && (
-        <div className="space-y-3">
-          <ClaimList claims={claims.data ?? []} orders={open} onAccepted={show} />
-          {(requests.data?.length || !claims.data?.length) && (
-            <RequestList requests={requests.data ?? []} onAccepted={show} />
+      {view !== "order" && (
+        <div className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-3">
+          {view === "list" && (
+            <OrderList
+              orders={good}
+              empty={orders.error?.message ?? "No open orders, and nothing paid in the last week."}
+              onOpen={show}
+            />
           )}
+          {view === "cancelled" && (
+            <OrderList
+              orders={cancelled}
+              empty={orders.error?.message ?? "No cancelled orders in the last week."}
+              onOpen={show}
+            />
+          )}
+          {view === "tables" && (
+            <TableMap
+              key={branchId}
+              branchId={branchId}
+              orders={open}
+              onOpen={show}
+              onNew={(table) => show(crypto.randomUUID(), table)}
+            />
+          )}
+          {view === "requests" && (
+            <div className="space-y-3">
+              <ClaimList claims={claims.data ?? []} orders={open} onAccepted={show} />
+              {(requests.data?.length || !claims.data?.length) && (
+                <RequestList requests={requests.data ?? []} onAccepted={show} />
+              )}
+            </div>
+          )}
+          {view === "shift" && can("pos.pay") && <ShiftPage key={branchId} branchId={branchId} />}
+          {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
         </div>
       )}
-      {view === "shift" && can("pos.pay") && <ShiftPage key={branchId} branchId={branchId} />}
-      {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
       <ConfirmDiscard
         unsaved={unsaved}
         waiting={waitingFor !== null}
