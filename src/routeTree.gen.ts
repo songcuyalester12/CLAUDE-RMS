@@ -21,6 +21,7 @@ import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedFoodCostingRouteImport } from './routes/_authenticated/food-costing'
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedKitchenScreenRouteImport } from './routes/_authenticated/kitchen-screen'
+import { Route as AuthenticatedLoyaltyRouteImport } from './routes/_authenticated/loyalty'
 import { Route as AuthenticatedMenuManagementRouteImport } from './routes/_authenticated/menu-management'
 import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
 import { Route as AuthenticatedPointOfSaleRouteImport } from './routes/_authenticated/point-of-sale'
@@ -33,6 +34,8 @@ import { Route as AuthenticatedStockTransfersRouteImport } from './routes/_authe
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedTimeClockRouteImport } from './routes/_authenticated/time-clock'
 import { Route as AuthenticatedWastageRouteImport } from './routes/_authenticated/wastage'
+import { Route as CardCardRouteImport } from './routes/card.$card'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as OrderTokenRouteImport } from './routes/order.$token'
 import { Route as AuthenticatedFoodCostingIndexRouteImport } from './routes/_authenticated/food-costing.index'
 import { Route as AuthenticatedFoodCostingItemsRouteImport } from './routes/_authenticated/food-costing.items'
@@ -139,6 +142,11 @@ const AuthenticatedKitchenScreenRoute =
     path: '/kitchen-screen',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLoyaltyRoute = AuthenticatedLoyaltyRouteImport.update({
+  id: '/loyalty',
+  path: '/loyalty',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMenuManagementRoute =
   AuthenticatedMenuManagementRouteImport.update({
     id: '/menu-management',
@@ -203,6 +211,16 @@ const AuthenticatedWastageRoute = AuthenticatedWastageRouteImport.update({
   id: '/wastage',
   path: '/wastage',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const CardCardRoute = CardCardRouteImport.update({
+  id: '/card/$card',
+  path: '/card/$card',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OrderTokenRoute = OrderTokenRouteImport.update({
   id: '/order/$token',
@@ -462,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/food-costing': typeof AuthenticatedFoodCostingRouteWithChildren
   '/inventory': typeof AuthenticatedInventoryRouteWithChildren
   '/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
+  '/loyalty': typeof AuthenticatedLoyaltyRoute
   '/menu-management': typeof AuthenticatedMenuManagementRouteWithChildren
   '/payroll': typeof AuthenticatedPayrollRoute
   '/point-of-sale': typeof AuthenticatedPointOfSaleRoute
@@ -474,6 +493,8 @@ export interface FileRoutesByFullPath {
   '/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
   '/time-clock': typeof AuthenticatedTimeClockRoute
   '/wastage': typeof AuthenticatedWastageRoute
+  '/card/$card': typeof CardCardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/order/$token': typeof OrderTokenRoute
   '/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
   '/inventory/approvals': typeof AuthenticatedInventoryApprovalsRoute
@@ -525,6 +546,7 @@ export interface FileRoutesByTo {
   '/employee-meals': typeof AuthenticatedEmployeeMealsRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
+  '/loyalty': typeof AuthenticatedLoyaltyRoute
   '/payroll': typeof AuthenticatedPayrollRoute
   '/point-of-sale': typeof AuthenticatedPointOfSaleRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -532,6 +554,8 @@ export interface FileRoutesByTo {
   '/stock-transfers': typeof AuthenticatedStockTransfersRoute
   '/time-clock': typeof AuthenticatedTimeClockRoute
   '/wastage': typeof AuthenticatedWastageRoute
+  '/card/$card': typeof CardCardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/order/$token': typeof OrderTokenRoute
   '/': typeof AuthenticatedIndexRoute
   '/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
@@ -588,6 +612,7 @@ export interface FileRoutesById {
   '/_authenticated/food-costing': typeof AuthenticatedFoodCostingRouteWithChildren
   '/_authenticated/inventory': typeof AuthenticatedInventoryRouteWithChildren
   '/_authenticated/kitchen-screen': typeof AuthenticatedKitchenScreenRoute
+  '/_authenticated/loyalty': typeof AuthenticatedLoyaltyRoute
   '/_authenticated/menu-management': typeof AuthenticatedMenuManagementRouteWithChildren
   '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
   '/_authenticated/point-of-sale': typeof AuthenticatedPointOfSaleRoute
@@ -600,6 +625,8 @@ export interface FileRoutesById {
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRouteWithChildren
   '/_authenticated/time-clock': typeof AuthenticatedTimeClockRoute
   '/_authenticated/wastage': typeof AuthenticatedWastageRoute
+  '/card/$card': typeof CardCardRoute
+  '/join/$token': typeof JoinTokenRoute
   '/order/$token': typeof OrderTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/food-costing/items': typeof AuthenticatedFoodCostingItemsRoute
@@ -657,6 +684,7 @@ export interface FileRouteTypes {
     | '/food-costing'
     | '/inventory'
     | '/kitchen-screen'
+    | '/loyalty'
     | '/menu-management'
     | '/payroll'
     | '/point-of-sale'
@@ -669,6 +697,8 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/time-clock'
     | '/wastage'
+    | '/card/$card'
+    | '/join/$token'
     | '/order/$token'
     | '/food-costing/items'
     | '/inventory/approvals'
@@ -720,6 +750,7 @@ export interface FileRouteTypes {
     | '/employee-meals'
     | '/expenses'
     | '/kitchen-screen'
+    | '/loyalty'
     | '/payroll'
     | '/point-of-sale'
     | '/reports'
@@ -727,6 +758,8 @@ export interface FileRouteTypes {
     | '/stock-transfers'
     | '/time-clock'
     | '/wastage'
+    | '/card/$card'
+    | '/join/$token'
     | '/order/$token'
     | '/'
     | '/food-costing/items'
@@ -782,6 +815,7 @@ export interface FileRouteTypes {
     | '/_authenticated/food-costing'
     | '/_authenticated/inventory'
     | '/_authenticated/kitchen-screen'
+    | '/_authenticated/loyalty'
     | '/_authenticated/menu-management'
     | '/_authenticated/payroll'
     | '/_authenticated/point-of-sale'
@@ -794,6 +828,8 @@ export interface FileRouteTypes {
     | '/_authenticated/suppliers'
     | '/_authenticated/time-clock'
     | '/_authenticated/wastage'
+    | '/card/$card'
+    | '/join/$token'
     | '/order/$token'
     | '/_authenticated/'
     | '/_authenticated/food-costing/items'
@@ -842,6 +878,8 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  CardCardRoute: typeof CardCardRoute
+  JoinTokenRoute: typeof JoinTokenRoute
   OrderTokenRoute: typeof OrderTokenRoute
 }
 
@@ -931,6 +969,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKitchenScreenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/loyalty': {
+      id: '/_authenticated/loyalty'
+      path: '/loyalty'
+      fullPath: '/loyalty'
+      preLoaderRoute: typeof AuthenticatedLoyaltyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/menu-management': {
       id: '/_authenticated/menu-management'
       path: '/menu-management'
@@ -1014,6 +1059,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/wastage'
       preLoaderRoute: typeof AuthenticatedWastageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/card/$card': {
+      id: '/card/$card'
+      path: '/card/$card'
+      fullPath: '/card/$card'
+      preLoaderRoute: typeof CardCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/order/$token': {
       id: '/order/$token'
@@ -1507,6 +1566,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFoodCostingRoute: typeof AuthenticatedFoodCostingRouteWithChildren
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRouteWithChildren
   AuthenticatedKitchenScreenRoute: typeof AuthenticatedKitchenScreenRoute
+  AuthenticatedLoyaltyRoute: typeof AuthenticatedLoyaltyRoute
   AuthenticatedMenuManagementRoute: typeof AuthenticatedMenuManagementRouteWithChildren
   AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
   AuthenticatedPointOfSaleRoute: typeof AuthenticatedPointOfSaleRoute
@@ -1531,6 +1591,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFoodCostingRoute: AuthenticatedFoodCostingRouteWithChildren,
   AuthenticatedInventoryRoute: AuthenticatedInventoryRouteWithChildren,
   AuthenticatedKitchenScreenRoute: AuthenticatedKitchenScreenRoute,
+  AuthenticatedLoyaltyRoute: AuthenticatedLoyaltyRoute,
   AuthenticatedMenuManagementRoute:
     AuthenticatedMenuManagementRouteWithChildren,
   AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
@@ -1556,6 +1617,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  CardCardRoute: CardCardRoute,
+  JoinTokenRoute: JoinTokenRoute,
   OrderTokenRoute: OrderTokenRoute,
 }
 export const routeTree = rootRouteImport

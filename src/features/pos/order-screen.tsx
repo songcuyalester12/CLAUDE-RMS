@@ -22,6 +22,7 @@ import { PrintButtons } from "./print-buttons";
 import { kitchenLine } from "./slip-lines";
 import { print, usePrinter } from "@/features/printing/printer";
 import { kitchenSlip } from "@/features/printing/slips";
+import { OrderLoyalty } from "@/features/loyalty/order-loyalty";
 import { PaymentDialog } from "./payment-dialog";
 import {
   dishName,
@@ -528,6 +529,14 @@ export function OrderScreen({
               orderId={id}
               lines={live.filter((line) => line.sent)}
               paid={data.status === "paid"}
+            />
+          )}
+          {data && data.status !== "cancelled" && can("pos.pay") && (
+            <OrderLoyalty
+              orderId={id}
+              branchId={branchId}
+              paid={data.status === "paid"}
+              unsaved={added.length > 0}
             />
           )}
           {data && (

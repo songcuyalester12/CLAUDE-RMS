@@ -4,6 +4,7 @@ import {
   Boxes,
   Calculator,
   ChartColumn,
+  Heart,
   ChefHat,
   Clock,
   CookingPot,
@@ -55,6 +56,15 @@ export const modules = [
     group: "Sales",
     icon: Store,
     summary: "Take orders and record every sale, so nothing leaves the kitchen unbilled.",
+    planned: [],
+  },
+  {
+    id: "loyalty",
+    to: "/loyalty",
+    title: "Loyalty Card",
+    group: "Sales",
+    icon: Heart,
+    summary: "Stamps and free items for returning customers.",
     planned: [],
   },
   {

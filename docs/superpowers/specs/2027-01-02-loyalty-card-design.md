@@ -1,6 +1,6 @@
 # Virtual loyalty card
 
-Status: waiting for the owner's approval.
+Status: approved by the owner. Part 1 built.
 
 ## Intent
 Bring customers back, and tell them about promos.
@@ -24,8 +24,8 @@ Anti-goal: anything that slows the cashier at payment.
   checking the mobile number. Joining with an existing number never opens that card.
 - One stamp per paid order of at least the minimum (default 200 pesos), once per order.
   A voided order takes its stamp back.
-- 10 stamps (editable) earns one free menu item chosen by the manager. Redeeming adds it to an
-  order at zero price, so stock is still deducted. It does not apply to the minimum.
+- 10 stamps (editable) earns one free menu item chosen by the manager. The cashier adds it to the
+  order, then Redeem makes it zero price, so stock is still deducted. It does not apply to the minimum.
 - Cashier finds the card by scanning its QR, or typing the mobile number (no camera needed).
 - Promos: title, message, optional photo, end date. Publishing sends one alert.
 - Owner and manager: settings, members, promos. Cashier: stamp and redeem only.

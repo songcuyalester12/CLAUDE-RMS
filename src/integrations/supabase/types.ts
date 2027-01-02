@@ -2816,6 +2816,18 @@ export type Database = {
         Args: { _branch_id: string; _from: string; _to: string }
         Returns: Json
       }
+      loyalty_join_info: { Args: { _token: string }; Returns: Json }
+      loyalty_join: { Args: { _token: string; _card: string; _name: string; _mobile: string; _consent: boolean; _promo: boolean }; Returns: undefined }
+      loyalty_card: { Args: { _card: string }; Returns: Json }
+      loyalty_leave: { Args: { _card: string }; Returns: undefined }
+      loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json }
+      loyalty_order: { Args: { _order_id: string }; Returns: Json }
+      loyalty_attach: { Args: { _order_id: string; _member_id: string | null }; Returns: undefined }
+      loyalty_redeem: { Args: { _order_id: string; _member_id: string }; Returns: undefined }
+      loyalty_admin: { Args: { _branch_id: string }; Returns: Json }
+      loyalty_save: { Args: { _branch_id: string; _on: boolean; _minimum: number; _needed: number; _reward_size_id: string | null }; Returns: string | null }
+      loyalty_reissue: { Args: { _branch_id: string; _member_id: string }; Returns: string }
+      loyalty_remove: { Args: { _branch_id: string; _member_id: string }; Returns: undefined }
       list_bundle_choices: { Args: { _item_id: string }; Returns: Json }
       list_employees: { Args: Record<PropertyKey, never>; Returns: Json }
       list_ingredient_costs: { Args: Record<PropertyKey, never>; Returns: Json }
