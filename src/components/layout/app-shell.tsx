@@ -6,6 +6,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { moduleForPath, modules } from "@/config/modules";
 import { roleName } from "@/config/roles";
 import { canOpen } from "@/features/access/access";
+import { OfflineSales } from "@/features/pos/offline-sales";
 import { useAccess } from "@/features/access/access-context";
 import { keepAppOnDevice } from "@/lib/keep-app";
 import { useOnline } from "@/lib/online";
@@ -26,9 +27,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               role="status"
               className="mb-4 rounded-lg border border-pos-action bg-accent px-4 py-3 font-semibold"
             >
-              No internet. You can look at the menu. Taking orders needs internet for now.
+              No internet. You can still take new cash and GCash sales in Point of Sale. Kitchen
+              Screen and other pages need internet.
             </p>
           )}
+          <OfflineSales />
           <RoleGate>{children}</RoleGate>
         </main>
       </div>

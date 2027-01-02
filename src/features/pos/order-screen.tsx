@@ -10,7 +10,7 @@ import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
-import { useOnline } from "@/lib/online";
+import { checkOnline, useOnline } from "@/lib/online";
 import { pesoExact } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CancelDialog } from "./cancel-dialog";
@@ -20,6 +20,8 @@ import { SplitDialog } from "./split-dialog";
 import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dialogs";
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
+import { OfflinePaymentDialog } from "./offline-payment-dialog";
+import { useOutbox } from "./outbox";
 import { StaleNote } from "./stale-note";
 import { TextAreaField } from "@/components/shared/text-area-field";
 import { PrintButtons } from "./print-buttons";
@@ -38,6 +40,8 @@ import {
   ordersQuery,
   floorQuery,
   posMenuQuery,
+  offlineSetupQuery,
+  shiftQuery,
   orderPlace,
   readOrder,
   saveOrder,
@@ -105,6 +109,10 @@ export function OrderScreen({
   const saveNote = useRecordAction(setOrderNote);
   const noteText = note ?? savedNote.data ?? "";
   const [paying, setPaying] = useState(false);
+  const [payingOffline, setPayingOffline] = useState(false);
+  const setup = useQuery({ ...offlineSetupQuery(branchId), enabled: can("pos.pay") });
+  const shift = useQuery({ ...shiftQuery(branchId), enabled: can("pos.pay") });
+  const outbox = useOutbox();
   const [method, setMethod] = useState<Method>("cash");
   // The bundle waiting for its flavor, and the dish it is an extra for.
   const [choosing, setChoosing] = useState<SellableSize | null>(null);
@@ -117,8 +125,11 @@ export function OrderScreen({
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
   const online = useOnline();
-  const busy =
-    !online || save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
+  // Without internet only a new order can be sold; a saved one lives in the database.
+  const offlineSale = !online && !exists && orderType !== "delivery" && can("pos.pay");
+  const saving = save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
+  const busy = saving || (!online && !offlineSale);
+  const needsInternet = saving || !online;
   const details: Delivery = delivery ?? {
     name: data?.customerName ?? "",
     phone: data?.customerPhone ?? "",
@@ -147,7 +158,12 @@ export function OrderScreen({
   const live = lines.filter((line) => !line.cancelled);
   const unsent = live.filter((line) => !line.sent);
   const subtotal = live.reduce((sum, line) => sum + line.price, 0);
-  const leftOf = (dish: SellableSize) => servingsLeft(dish, orderType, unsent);
+  // Sales waiting to upload have used stock that the database has not taken off yet.
+  const waitingLines = outbox.sales
+    .filter((sale) => sale.branchId === branchId)
+    .flatMap((sale) => sale.lines.map((line) => ({ sizeId: line.size_id })));
+  const leftOf = (dish: SellableSize) =>
+    servingsLeft(dish, orderType, [...unsent, ...waitingLines]);
   const picked = new Map<string, number>();
   for (const line of live) picked.set(line.sizeId, (picked.get(line.sizeId) ?? 0) + 1);
   const savings = promoSavings(lines);
@@ -190,6 +206,7 @@ export function OrderScreen({
       await action();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Please try again.");
+      checkOnline();
     }
   }
 
@@ -270,16 +287,17 @@ export function OrderScreen({
               ? setChoosing(dish)
               : setAdded([...added, { id: crypto.randomUUID(), dish }])
           }
-          {...((can("pos.pay") || can("pos.manage")) && {
-            onSoldOut: (dish: SellableSize) =>
-              void run(async () => {
-                await soldOut.mutateAsync({
-                  branchId,
-                  sizeId: dish.sizeId,
-                  soldOut: !dish.soldOut,
-                });
-              }),
-          })}
+          {...(online &&
+            (can("pos.pay") || can("pos.manage")) && {
+              onSoldOut: (dish: SellableSize) =>
+                void run(async () => {
+                  await soldOut.mutateAsync({
+                    branchId,
+                    sizeId: dish.sizeId,
+                    soldOut: !dish.soldOut,
+                  });
+                }),
+            })}
         />
       ) : (
         <EmptyNote>This order is {data.status}.</EmptyNote>
@@ -482,7 +500,14 @@ export function OrderScreen({
               A cancellation is waiting for the manager.
             </p>
           )}
-          {failed && <StaleNote />}
+          {failed && online && <StaleNote />}
+          {!online && isOpen && !offlineSale && (
+            <p className="text-sm font-medium text-warning">
+              {orderType === "delivery"
+                ? "Delivery orders need internet."
+                : "This order was saved before the internet stopped. Record its payment when the internet is back. Do not enter it again as a new order."}
+            </p>
+          )}
           <FormError message={problem} />
 
           {isOpen && (
@@ -494,7 +519,7 @@ export function OrderScreen({
                     role="group"
                     aria-label="Way of paying"
                   >
-                    {methods.map((option) => (
+                    {(online ? methods : (["cash", "gcash"] as const)).map((option) => (
                       <Button
                         key={option}
                         variant="outline"
@@ -512,12 +537,22 @@ export function OrderScreen({
                   <Button
                     className="col-span-2 h-14 bg-pos-action text-lg font-bold text-white hover:bg-pos-action/90"
                     disabled={busy || live.length === 0 || data?.cancelWaiting}
-                    onClick={() =>
-                      void run(async () => {
-                        await store();
-                        setPaying(true);
-                      })
-                    }
+                    onClick={() => {
+                      if (online) {
+                        return void run(async () => {
+                          await store();
+                          setPaying(true);
+                        });
+                      }
+                      if (!setup.data) {
+                        return setProblem("This tablet is not ready for sales without internet.");
+                      }
+                      if (!shift.data) {
+                        return setProblem("No shift was open when the internet stopped.");
+                      }
+                      setProblem(null);
+                      setPayingOffline(true);
+                    }}
                   >
                     Take payment
                   </Button>
@@ -525,7 +560,7 @@ export function OrderScreen({
               )}
               <Button
                 className="h-12 bg-brand text-white hover:bg-brand/90"
-                disabled={busy || unsent.length === 0}
+                disabled={needsInternet || unsent.length === 0}
                 onClick={() =>
                   void run(async () => {
                     // Noted before saving, which moves them off the screen's own list.
@@ -564,7 +599,7 @@ export function OrderScreen({
                 variant="outline"
                 className="h-12 bg-card"
                 disabled={
-                  busy ||
+                  needsInternet ||
                   (added.length === 0 && table === null && delivery === null && note === null) ||
                   live.length === 0
                 }
@@ -583,7 +618,7 @@ export function OrderScreen({
           {isOpen && live.length > 1 && (
             <SplitDialog
               lines={live}
-              disabled={busy || Boolean(data?.cancelWaiting)}
+              disabled={needsInternet || Boolean(data?.cancelWaiting)}
               onSplit={{
                 save: async () => {
                   await store();
@@ -605,7 +640,7 @@ export function OrderScreen({
                   id: other.id,
                   label: `${orderPlace(other)}, ${other.reference}`,
                 }))}
-              disabled={busy || added.length > 0 || data.cancelWaiting}
+              disabled={needsInternet || added.length > 0 || data.cancelWaiting}
               onMerged={onOpen}
             />
           )}
@@ -649,6 +684,31 @@ export function OrderScreen({
           ]);
           setChoosing(null);
         }}
+      />
+      <OfflinePaymentDialog
+        open={payingOffline}
+        onClose={() => setPayingOffline(false)}
+        onSaved={() => {
+          setAdded([]);
+          setNote(null);
+          setTable(null);
+        }}
+        details={
+          setup.data && orderType !== "delivery"
+            ? {
+                branchId,
+                orderType,
+                tableNo,
+                note: noteText,
+                lines: live,
+                combos: new Set(
+                  menu.data.filter((dish) => dish.kind === "combo").map((dish) => dish.sizeId),
+                ),
+                setup: setup.data,
+                method: method === "gcash" ? "gcash" : "cash",
+              }
+            : null
+        }
       />
       {data && (
         <PaymentDialog

@@ -5,7 +5,7 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 const STORE = "kahapsay-offline-v1";
-const POS_PARTS = ["menu", "categories", "floor", "setup", "shift", "orders"];
+const POS_PARTS = ["menu", "categories", "floor", "setup", "shift", "orders", "offlineSetup"];
 
 type Saved = Record<string, { key: QueryKey; data: unknown; at: number }>;
 

@@ -2915,6 +2915,8 @@ export type Database = {
         Returns: undefined;
       };
       set_pos_order_note: { Args: { _id: string; _note: string }; Returns: undefined };
+      pos_offline_setup: { Args: { _branch_id: string }; Returns: Json };
+      upload_offline_sale: { Args: { _sale: Json }; Returns: Json };
       pos_order_note: { Args: { _id: string }; Returns: Json };
       items_sold: { Args: { _from: string; _to: string }; Returns: Json };
       dashboard_data: {

@@ -26,6 +26,8 @@ async function check() {
 }
 
 const now = () => void check();
+/** Looks again straight away, for when something has just failed. */
+export const checkOnline = now;
 
 function subscribe(tell: () => void) {
   listeners.add(tell);

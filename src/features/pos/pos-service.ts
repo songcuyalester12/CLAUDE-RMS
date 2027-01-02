@@ -4,7 +4,10 @@ import { z } from "zod";
 
 import type { CategorySetting } from "./category-layout";
 import { tableLabel } from "./table-label";
-import { call } from "@/lib/database";
+import { call, refusal } from "@/lib/database";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import type { Refusal, Sale } from "./outbox";
 import { methods, type Method } from "./payments";
 import { reportSchema, shiftSchema } from "./report";
 import { salesSchema } from "./sales-export";
@@ -152,7 +155,7 @@ const overviewSchema = z.object({
     z.object({
       id: z.number(),
       reference: z.string(),
-      kind: z.enum(["shortage", "no_recipe", "inactive", "not_returned"]),
+      kind: z.enum(["shortage", "no_recipe", "inactive", "not_returned", "offline_price"]),
       item: z.string().nullable(),
       ingredient: z.string().nullable(),
       quantity: z.number().nullable(),
@@ -379,6 +382,34 @@ export const setupQuery = (branchId: string) =>
     queryFn: async () => setupSchema.parse(await call("pos_setup", { _branch_id: branchId })),
     refetchInterval: live,
   });
+
+/** Kept on the tablet so that a total can be worked out without internet. */
+export const offlineSetupQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "offlineSetup", branchId],
+    queryFn: async () =>
+      z
+        .object({
+          vatRegistered: z.boolean(),
+          vatRate: z.number(),
+          servicePct: z.number(),
+          bundles: z.record(z.string(), z.array(z.string())),
+        })
+        .parse(await call("pos_offline_setup", { _branch_id: branchId })),
+    refetchInterval: 60_000,
+    // The POS still works before the database update is run.
+    retry: false,
+  });
+
+export async function uploadSale(sale: Sale): Promise<Refusal> {
+  const { error } = await supabase.rpc("upload_offline_sale", {
+    _sale: sale as unknown as Json,
+  });
+  if (!error) return null;
+  // No code means the database was never reached; an expired sign-in is renewed and tried again.
+  const offline = !error.code || error.code === "PGRST301" || error.code === "PGRST303";
+  return { message: refusal(error.message).message, offline };
+}
 
 const requestsSchema = z.array(
   z.object({ id: z.string(), tableNo: z.string(), at: z.string(), items: z.array(z.string()) }),

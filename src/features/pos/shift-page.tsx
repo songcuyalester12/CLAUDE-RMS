@@ -10,6 +10,7 @@ import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
 import { MoneyCounter } from "./money-counter";
+import { useOutbox } from "./outbox";
 import { addCashOut, closeShift, openShift, shiftQuery } from "./pos-service";
 import { shortOrOver, type Shift } from "./report";
 
@@ -24,7 +25,7 @@ export function ShiftPage({ branchId }: { branchId: string }) {
       {shift.data === null ? (
         <OpenShift branchId={branchId} />
       ) : (
-        <OpenedShift key={shift.data.id} shift={shift.data} />
+        <OpenedShift key={shift.data.id} shift={shift.data} branchId={branchId} />
       )}
     </div>
   );
@@ -75,7 +76,7 @@ function OpenShift({ branchId }: { branchId: string }) {
   );
 }
 
-function OpenedShift({ shift }: { shift: Shift }) {
+function OpenedShift({ shift, branchId }: { shift: Shift; branchId: string }) {
   return (
     <>
       <Panel
@@ -101,7 +102,7 @@ function OpenedShift({ shift }: { shift: Shift }) {
         </dl>
       </Panel>
       <CashOut shift={shift} />
-      <CloseShift shift={shift} />
+      <CloseShift shift={shift} branchId={branchId} />
     </>
   );
 }
@@ -162,11 +163,13 @@ function CashOut({ shift }: { shift: Shift }) {
   );
 }
 
-function CloseShift({ shift }: { shift: Shift }) {
+function CloseShift({ shift, branchId }: { shift: Shift; branchId: string }) {
   const save = useRecordAction(closeShift);
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
   const { problem, submit } = useSubmit();
+  // Their cash is already in the drawer but not yet in the expected total.
+  const waiting = useOutbox().sales.filter((sale) => sale.branchId === branchId).length;
   const difference =
     counted === "" ? null : Math.round((Number(counted) - shift.expected) * 100) / 100;
   return (
@@ -209,7 +212,12 @@ function CloseShift({ shift }: { shift: Shift }) {
           />
         )}
         <FormError message={problem} />
-        <Button type="submit" className="h-11 w-full" disabled={save.isPending}>
+        {waiting > 0 && (
+          <p className="text-sm font-medium text-warning">
+            Offline sales still waiting to upload: {waiting}. Upload them before closing the shift.
+          </p>
+        )}
+        <Button type="submit" className="h-11 w-full" disabled={save.isPending || waiting > 0}>
           Close shift
         </Button>
       </form>

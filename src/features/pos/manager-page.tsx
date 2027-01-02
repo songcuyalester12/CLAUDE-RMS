@@ -180,6 +180,9 @@ export function ManagerPage({ branchId }: { branchId: string }) {
 function describe(warning: Overview["warnings"][number]): string {
   const amount =
     warning.quantity !== null && warning.unit ? exactQuantity(warning.quantity, warning.unit) : "";
+  if (warning.kind === "offline_price") {
+    return "Sold without internet at a price that is not today's price. Check it.";
+  }
   if (warning.kind === "no_recipe") return "Sold without a recipe, so no stock was taken.";
   if (warning.kind === "shortage") return `${warning.ingredient} was short by ${amount}.`;
   if (warning.kind === "inactive") {
