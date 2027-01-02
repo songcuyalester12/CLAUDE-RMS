@@ -1,13 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
+import { RouteError } from "@/components/shared/route-error";
+import { EmployeeMealsPage } from "@/features/staff-meal/employee-meals-page";
 import { moduleHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/_authenticated/employee-meals")({
   head: () => moduleHead("employee-meals"),
-  component: Page,
+  component: EmployeeMealsPage,
+  errorComponent: RouteError,
 });
-
-function Page() {
-  return <ModulePlaceholder moduleId="employee-meals" />;
-}

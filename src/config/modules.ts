@@ -174,12 +174,7 @@ export const modules = [
     group: "Kitchen",
     icon: CookingPot,
     summary: "Record staff meals separately from sales and wastage.",
-    planned: [
-      "Record meals per employee and shift",
-      "Set a meal allowance",
-      "Deduct meal ingredients from stock",
-      "See the monthly cost of staff meals",
-    ],
+    planned: [],
   },
   {
     id: "expenses",
