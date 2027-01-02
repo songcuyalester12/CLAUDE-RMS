@@ -17,9 +17,9 @@ import { AppSidebar } from "./app-sidebar";
 export function AppShell({ children }: { children: ReactNode }) {
   const online = useOnline();
   useEffect(() => keepAppOnDevice(), []);
-  // The cashier screen takes the whole tablet: no title bar, and the menu stays closed.
-  const selling =
-    useRouterState({ select: (state) => state.location.pathname }) === "/point-of-sale";
+  // The cashier and kitchen screens take the whole tablet: no title bar, and the menu stays closed.
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const selling = path === "/point-of-sale" || path === "/kitchen-screen";
   return (
     <SidebarProvider>
       <AppSidebar hidden={selling} />

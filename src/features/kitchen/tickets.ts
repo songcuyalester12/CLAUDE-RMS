@@ -43,6 +43,26 @@ export function newDishes(tickets: readonly Ticket[], seen: ReadonlySet<string>)
     .map((line) => line.id);
 }
 
+/** Servings that read the same on the screen, counted together: "3× Mismo". */
+export function sameDishes(lines: readonly KitchenLine[]) {
+  const groups = new Map<string, { line: KitchenLine; ids: string[] }>();
+  for (const line of lines) {
+    const key = JSON.stringify([
+      line.name,
+      line.note,
+      line.forDish,
+      line.parts,
+      line.ready,
+      line.cancelled,
+      line.cancelAsked,
+    ]);
+    const group = groups.get(key);
+    if (group) group.ids.push(line.id);
+    else groups.set(key, { line, ids: [line.id] });
+  }
+  return [...groups.values()];
+}
+
 export function minutesSince(at: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(at)) / 60_000));
 }

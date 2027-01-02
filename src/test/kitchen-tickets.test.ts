@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { groupLines } from "@/features/pos/group-lines";
-import { minutesSince, newDishes, ticketsFor, type Ticket } from "@/features/kitchen/tickets";
+import {
+  minutesSince,
+  newDishes,
+  sameDishes,
+  ticketsFor,
+  type KitchenLine,
+  type Ticket,
+} from "@/features/kitchen/tickets";
 
 const line = (id: string, station: "food" | "drinks", ready = false) => ({
   id,
@@ -55,5 +62,39 @@ describe("kitchen tickets", () => {
         { id: "2", ...serving },
       ]),
     ).toHaveLength(2);
+  });
+});
+
+describe("sameDishes", () => {
+  const line = (id: string, extra: Partial<KitchenLine> = {}): KitchenLine => ({
+    id,
+    name: "Mismo",
+    station: "drinks",
+    sentAt: "2027-01-03T00:00:00Z",
+    ready: false,
+    cancelled: false,
+    cancelAsked: false,
+    parts: [],
+    note: null,
+    forDish: null,
+    ...extra,
+  });
+
+  it("counts identical servings together and keeps every id", () => {
+    const groups = sameDishes([line("a"), line("b"), line("c")]);
+    expect(groups.map((group) => group.ids)).toEqual([["a", "b", "c"]]);
+  });
+
+  it("keeps apart servings the kitchen must treat differently", () => {
+    const groups = sameDishes([
+      line("a"),
+      line("b", { note: "No ice" }),
+      line("c", { ready: true }),
+      line("d", { cancelled: true }),
+      line("e", { forDish: "Tapsilog" }),
+      line("f", { parts: ["1 x Rice"] }),
+      line("g", { cancelAsked: true }),
+    ]);
+    expect(groups).toHaveLength(7);
   });
 });

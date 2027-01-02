@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { BrandMark } from "@/components/layout/brand-mark";
 import { UserMenu } from "@/components/layout/user-menu";
+import { useClosedMenu } from "@/components/layout/use-closed-menu";
 import { ViewAs } from "@/components/layout/view-as";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { EmptyNote } from "@/components/shared/page-intro";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { pesoExact } from "@/lib/format";
@@ -66,14 +67,7 @@ export function PosPage() {
   }, []);
 
   // The cashier needs the width, so the menu folds to icons here and opens again on leaving.
-  const sidebar = useSidebar();
-  const menu = useRef(sidebar);
-  menu.current = sidebar;
-  useEffect(() => {
-    const wasOpen = menu.current.open;
-    menu.current.setOpen(false);
-    return () => menu.current.setOpen(wasOpen);
-  }, []);
+  useClosedMenu();
 
   const [startTable, setStartTable] = useState<string | undefined>(undefined);
 
