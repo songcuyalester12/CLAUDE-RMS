@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime, manilaToday } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
+import { MoneyCounter } from "./money-counter";
 import { methodName } from "./payments";
 import { dayCheckQuery, saveDayCheck, type DayCheck } from "./pos-service";
 
@@ -139,6 +140,13 @@ function CountForm({ branchId, date, data }: { branchId: string; date: string; d
             <span className="font-semibold">{methodName[row.method]}</span>
             <span className="text-sm">System says {pesoExact(row.expected)}</span>
           </div>
+          {row.method === "cash" && (
+            <MoneyCounter
+              title={`Daily cash check, ${date}`}
+              expected={row.expected}
+              onTotal={(sum) => setCounted((all) => ({ ...all, cash: String(sum) }))}
+            />
+          )}
           <FormField
             label={`${methodName[row.method]} counted (₱)`}
             type="number"

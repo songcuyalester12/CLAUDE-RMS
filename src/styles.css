@@ -160,4 +160,14 @@
     font-size: 12px;
     max-width: 80mm;
   }
+  /* The money count prints alone, and only when its own button asked for it. */
+  body > .print-slip.count-slip {
+    display: none;
+  }
+  body[data-print="count"] > .print-slip {
+    display: none;
+  }
+  body[data-print="count"] > .print-slip.count-slip {
+    display: block;
+  }
 }

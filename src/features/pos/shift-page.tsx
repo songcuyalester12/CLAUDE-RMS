@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { pesoExact } from "@/lib/format";
+import { MoneyCounter } from "./money-counter";
 import { addCashOut, closeShift, openShift, shiftQuery } from "./pos-service";
 import { shortOrOver, type Shift } from "./report";
 
@@ -182,6 +183,11 @@ function CloseShift({ shift }: { shift: Shift }) {
           toast.success("Shift closed.");
         })}
       >
+        <MoneyCounter
+          title="Shift closing, with starting cash"
+          expected={shift.expected}
+          onTotal={(total) => setCounted(String(total))}
+        />
         <FormField
           label="Cash counted (₱)"
           {...money}
