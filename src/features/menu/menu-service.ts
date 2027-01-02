@@ -240,3 +240,26 @@ export async function requestPrices(input: {
 export const reviewPrices = (input: Decision) =>
   call("review_menu_prices", { _id: input.id, _approve: input.approve, _note: input.note });
 export const cancelPrices = (id: string) => call("cancel_menu_prices", { _id: id });
+
+const dishOptionSchema = z.array(
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    name: z.string(),
+    extra: z.number(),
+    ingredientId: z.string().nullable(),
+    quantity: z.number().nullable(),
+  }),
+);
+export type DishOption = z.infer<typeof dishOptionSchema>[number];
+
+export const dishOptionsQuery = (itemId: string) =>
+  queryOptions({
+    queryKey: [...root, "options", itemId],
+    queryFn: async () =>
+      dishOptionSchema.parse(await call("list_menu_options", { _item_id: itemId })),
+    retry: false,
+  });
+
+export const saveDishOptions = (input: { itemId: string; options: DishOption[] }) =>
+  call("save_menu_options", { _item_id: input.itemId, _options: input.options });

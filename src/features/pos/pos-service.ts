@@ -35,6 +35,16 @@ const menuSchema = z.array(
     left: z.number().nullable(),
     leftTakeout: z.number().nullable(),
     // Defaults keep the screen working until the database is updated.
+    options: z
+      .array(
+        z.object({
+          label: z.string(),
+          options: z.array(
+            z.object({ id: z.string(), name: z.string(), extra: z.number(), soldOut: z.boolean() }),
+          ),
+        }),
+      )
+      .default([]),
     choices: z
       .array(
         z.object({
@@ -99,6 +109,7 @@ const orderSchema = z.object({
       note: z.string().nullable(),
       parentId: z.string().nullable(),
       choices: z.array(z.string()).default([]),
+      options: z.array(z.string()).default([]),
       picks: z.array(z.object({ choice_id: z.string(), size_id: z.string() })).default([]),
       parts: z.array(z.string()).default([]),
       amount: z.number().nullable(),
@@ -274,6 +285,7 @@ export const saveOrder = (input: {
     note?: string | null;
     parentId?: string | null;
     picks?: Pick[] | undefined;
+    options?: string[] | undefined;
   }[];
   remove: string[];
 }) =>
@@ -288,6 +300,7 @@ export const saveOrder = (input: {
       note: line.note ?? null,
       parent_id: line.parentId ?? null,
       choices: line.picks ?? [],
+      options: line.options ?? [],
     })),
     _remove: input.remove,
   });
@@ -428,7 +441,13 @@ export const rejectRequest = (id: string) => call("reject_pos_request", { _id: i
 
 /** Free items that customers chose on their loyalty card. */
 const claimsSchema = z.array(
-  z.object({ id: z.string(), member: z.string(), item: z.string(), at: z.string() }),
+  z.object({
+    id: z.string(),
+    member: z.string(),
+    item: z.string(),
+    at: z.string(),
+    sizeId: z.string().default(""),
+  }),
 );
 export type Claim = z.infer<typeof claimsSchema>[number];
 export const claimsQuery = (branchId: string) =>
@@ -444,12 +463,15 @@ export const acceptClaim = (input: {
   orderId: string;
   orderType: OrderType;
   tableNo: string | null;
+  options: string[];
 }) =>
   call("loyalty_claim_accept", {
     _id: input.id,
     _order_id: input.orderId,
     _order_type: input.orderType,
     _table_no: input.tableNo ?? "",
+    // Left out when there is nothing to pick, so this also works before the database is updated.
+    ...(input.options.length > 0 && { _options: input.options }),
   });
 export const rejectClaim = (id: string) => call("loyalty_claim_reject", { _id: id });
 

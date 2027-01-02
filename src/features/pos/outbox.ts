@@ -18,6 +18,8 @@ export interface SaleLine {
   note: string | null;
   parent_id: string | null;
   picks: { choice_id: string; size_id: string }[];
+  /** Missing on sales kept before dishes had choices. */
+  options?: string[];
   /** The flavors chosen, and what is inside a bundle, for the slips. */
   choices: string[];
   parts: string[];

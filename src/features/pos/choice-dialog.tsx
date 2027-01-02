@@ -3,27 +3,51 @@ import { useState } from "react";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { pesoExact } from "@/lib/format";
+import { chosenOptions } from "./dish-options";
+import { OptionButtons } from "./option-buttons";
 import { dishName, type Pick, type SellableSize } from "./pos-service";
 
 /** Asks for the flavor before a bundle goes on the order. */
 export function ChoiceDialog({
   dish,
   onAdd,
+  onOptions,
   onClose,
 }: {
   dish: SellableSize | null;
   onAdd: (picks: Pick[], names: string[]) => void;
+  onOptions: (ids: string[]) => void;
   onClose: () => void;
 }) {
   return (
     <FormDialog
       title={dish ? dishName(dish) : ""}
-      description="Choose the flavor."
+      description={dish?.options.length ? "Tap the choice." : "Choose the flavor."}
       open={dish !== null}
       onClose={onClose}
     >
-      {() => (dish ? <Choices dish={dish} onAdd={onAdd} /> : null)}
+      {() =>
+        !dish ? null : dish.options.length > 0 ? (
+          <Options dish={dish} onAdd={onOptions} />
+        ) : (
+          <Choices dish={dish} onAdd={onAdd} />
+        )
+      }
     </FormDialog>
+  );
+}
+
+function Options({ dish, onAdd }: { dish: SellableSize; onAdd: (ids: string[]) => void }) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  const { complete, extra } = chosenOptions(dish.options, chosen);
+  return (
+    <div className="space-y-4">
+      <OptionButtons groups={dish.options} chosen={chosen} onChange={setChosen} />
+      <Button className="h-12 w-full text-base" disabled={!complete} onClick={() => onAdd(chosen)}>
+        Add to order · {pesoExact(dish.price + extra)}
+      </Button>
+    </div>
   );
 }
 

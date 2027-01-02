@@ -434,3 +434,60 @@ it("lets an older member create a PIN from the open card", async () => {
     "card_gone",
   );
 });
+
+it("puts the choice the cashier picked on a free item that asks for one", async () => {
+  const option = randomUUID();
+  await direct(
+    `insert into public.menu_item_options (id, menu_item_id, label, name, extra_price, position)
+     select $1, menu_item_id, 'Flavor', 'Ube', 20, 0 from public.menu_item_sizes where id = $2`,
+    [option, leche],
+  );
+  const member = await join("09171234599");
+  for (let i = 0; i < 3; i++) await stamped(member.id);
+  // Only a priced, active item can go on an order.
+  await direct(
+    `insert into public.menu_item_branches (menu_item_id, branch_id, status)
+     select menu_item_id, $1, 'active' from public.menu_item_sizes where id = $2`,
+    [BRUNCH, leche],
+  );
+  const { rows: items } = await db.query<{ item: string }>(
+    "select menu_item_id as item from public.menu_item_sizes where id = $1",
+    [leche],
+  );
+  await call(
+    "owner",
+    "request_menu_prices",
+    randomUUID(),
+    items[0]!.item,
+    BRUNCH,
+    "New price",
+    JSON.stringify([{ size_id: leche, price: 60, regular_price: null }]),
+  );
+  await call("anonymous", "loyalty_claim", member.card, leche);
+  const [claim] = await call<{ id: string; sizeId: string }[]>(
+    "cashier",
+    "loyalty_claims_list",
+    BRUNCH,
+  );
+  expect(claim!.sizeId).toBe(leche);
+  const id = randomUUID();
+  await expect(
+    call("cashier", "loyalty_claim_accept", claim!.id, id, "takeout", ""),
+  ).rejects.toThrow("choose_option");
+  await call(
+    "cashier",
+    "loyalty_claim_accept",
+    claim!.id,
+    id,
+    "takeout",
+    "",
+    JSON.stringify([option]),
+  );
+  const { rows } = await db.query(
+    "select price, options -> 0 ->> 'name' as choice from public.pos_order_lines where order_id = $1",
+    [id],
+  );
+  // Free, extra charge and all.
+  expect(rows).toMatchObject([{ price: "0.00", choice: "Ube" }]);
+  await direct("delete from public.menu_item_options where id = $1", [option]);
+});

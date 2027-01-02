@@ -17,6 +17,8 @@ export interface Serving {
   /** The flavors chosen for a bundle: their names, and what to send to order the same again. */
   choices?: string[];
   picks?: { choice_id: string; size_id: string }[];
+  /** The answers picked on a single dish. */
+  options?: string[];
 }
 
 export interface ServingGroup extends Omit<Serving, "id"> {

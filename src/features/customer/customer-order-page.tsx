@@ -7,6 +7,8 @@ import { FormError, FormField } from "@/components/shared/form-field";
 import { SearchBox } from "@/components/shared/search-box";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
+import { chosenOptions } from "@/features/pos/dish-options";
+import { OptionButtons } from "@/features/pos/option-buttons";
 import { call } from "@/lib/database";
 import { pesoExact } from "@/lib/format";
 
@@ -20,6 +22,21 @@ const menuSchema = z.object({
       category: z.string(),
       price: z.number(),
       soldOut: z.boolean(),
+      options: z
+        .array(
+          z.object({
+            label: z.string(),
+            options: z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                extra: z.number(),
+                soldOut: z.boolean(),
+              }),
+            ),
+          }),
+        )
+        .default([]),
       choices: z
         .array(
           z.object({
@@ -43,6 +60,8 @@ interface Basket {
   note: string;
   /** Chosen flavors, by choice and position. */
   picks: Record<string, string>;
+  /** The answers picked on a single dish. */
+  options: string[];
 }
 const slotsOf = (item: Item) =>
   item.choices.flatMap((choice) =>
@@ -77,6 +96,7 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
           size_id: line.sizeId,
           quantity: line.quantity,
           note: line.note,
+          options: line.options,
           choices: Object.entries(line.picks).map(([slot, sizeId]) => ({
             choice_id: slot.slice(0, slot.lastIndexOf("-")),
             size_id: sizeId,
@@ -105,13 +125,21 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
     const item = items.find((entry) => entry.sizeId === line.sizeId);
     return item ? [{ key, line, item }] : [];
   });
-  const total = basket.reduce((sum, entry) => sum + entry.item.price * entry.line.quantity, 0);
+  const total = basket.reduce(
+    (sum, entry) =>
+      sum +
+      (entry.item.price + chosenOptions(entry.item.options, entry.line.options).extra) *
+        entry.line.quantity,
+    0,
+  );
   const count = (sizeId: string) =>
     basket
       .filter((entry) => entry.line.sizeId === sizeId)
       .reduce((sum, entry) => sum + entry.line.quantity, 0);
-  const unchosen = basket.some((entry) =>
-    slotsOf(entry.item).some((slot) => !entry.line.picks[slot.key]),
+  const unchosen = basket.some(
+    (entry) =>
+      slotsOf(entry.item).some((slot) => !entry.line.picks[slot.key]) ||
+      !chosenOptions(entry.item.options, entry.line.options).complete,
   );
   const change = (item: Item, by: number) => {
     setSent(false);
@@ -120,7 +148,7 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
       const own = Object.keys(next).filter((key) => next[key]!.sizeId === item.sizeId);
       // A bundle is added one at a time; other dishes count up on one line.
       const key =
-        item.choices.length === 0
+        item.choices.length === 0 && item.options.length === 0
           ? item.sizeId
           : by > 0
             ? crypto.randomUUID()
@@ -128,7 +156,14 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
       const quantity = Math.min(20, (next[key]?.quantity ?? 0) + by);
       if (quantity <= 0) delete next[key];
       else {
-        next[key] = { sizeId: item.sizeId, note: "", picks: {}, ...next[key], quantity };
+        next[key] = {
+          sizeId: item.sizeId,
+          note: "",
+          picks: {},
+          options: [],
+          ...next[key],
+          quantity,
+        };
       }
       return next;
     });
@@ -198,6 +233,16 @@ export function CustomerOrderPage({ token, table }: { token: string; table: stri
           <h2 className="font-semibold">Your order</h2>
           {basket.map(({ key, line, item }) => (
             <div key={key} className="space-y-2">
+              {item.options.length > 0 && (
+                <>
+                  <p className="font-medium">{label(item)}</p>
+                  <OptionButtons
+                    groups={item.options}
+                    chosen={line.options}
+                    onChange={(options) => update(key, { options })}
+                  />
+                </>
+              )}
               {slotsOf(item).map((slot) => (
                 <SelectField
                   key={slot.key}

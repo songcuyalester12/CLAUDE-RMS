@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { CancelDialog } from "./cancel-dialog";
 import { CashPanel } from "./cash-panel";
 import { ChoiceDialog } from "./choice-dialog";
+import { chosenOptions } from "./dish-options";
 import { DiscountDialog } from "./discount-dialog";
 import { SplitDialog } from "./split-dialog";
 import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dialogs";
@@ -68,6 +69,7 @@ interface Added {
   parentId?: string | null;
   picks?: Pick[] | undefined;
   choices?: string[] | undefined;
+  options?: string[] | undefined;
 }
 
 /** One order: pick dishes, send them to the kitchen, take payment. */
@@ -153,19 +155,24 @@ export function OrderScreen({
     ...(data?.lines ?? []),
     ...added
       .filter((entry) => !data?.lines.some((line) => line.id === entry.id))
-      .map((entry) => ({
-        id: entry.id,
-        sizeId: entry.dish.sizeId,
-        name: dishName(entry.dish),
-        price: entry.dish.price,
-        regularPrice: entry.dish.regularPrice,
-        sent: false,
-        cancelled: false,
-        note: entry.note ?? null,
-        parentId: entry.parentId ?? null,
-        choices: entry.choices ?? [],
-        picks: entry.picks ?? [],
-      })),
+      .map((entry) => {
+        const own = chosenOptions(entry.dish.options, entry.options ?? []);
+        return {
+          id: entry.id,
+          sizeId: entry.dish.sizeId,
+          name: dishName(entry.dish),
+          price: entry.dish.price + own.extra,
+          regularPrice:
+            entry.dish.regularPrice === null ? null : entry.dish.regularPrice + own.extra,
+          sent: false,
+          cancelled: false,
+          note: entry.note ?? null,
+          parentId: entry.parentId ?? null,
+          choices: entry.choices ?? own.names,
+          picks: entry.picks ?? [],
+          options: entry.options ?? [],
+        };
+      }),
   ];
   const live = lines.filter((line) => !line.cancelled);
   const unsent = live.filter((line) => !line.sent);
@@ -230,6 +237,7 @@ export function OrderScreen({
         note: entry.note ?? null,
         parentId: entry.parentId ?? null,
         picks: entry.picks,
+        options: entry.options,
       }));
     await save.mutateAsync({ id, branchId, orderType, tableNo, add, remove });
     setSaved(true);
@@ -264,7 +272,11 @@ export function OrderScreen({
     sizeId: string,
     note: string | null,
     parentId: string | null,
-    chosen: { picks?: Pick[] | undefined; choices?: string[] | undefined },
+    chosen: {
+      picks?: Pick[] | undefined;
+      choices?: string[] | undefined;
+      options?: string[] | undefined;
+    },
   ) {
     const dish = menu.data?.find((item) => item.sizeId === sizeId);
     if (!dish || dish.soldOut) return setProblem("This dish is not on sale now.");
@@ -280,6 +292,7 @@ export function OrderScreen({
       parentId,
       picks: chosen.picks,
       choices: chosen.choices,
+      options: chosen.options,
     }));
     setAdded((current) => [...current, ...more]);
   }
@@ -445,7 +458,7 @@ export function OrderScreen({
               can("pos.manage") ? [...new Set(menu.data.map((dish) => dish.category))] : undefined
             }
             onPick={(dish) =>
-              dish.choices.length > 0
+              dish.choices.length > 0 || dish.options.length > 0
                 ? setChoosing(dish)
                 : setAdded([...added, { id: crypto.randomUUID(), dish }])
             }
@@ -640,7 +653,9 @@ export function OrderScreen({
                             <ExtraDialog
                               name={group.name}
                               dishes={offered
-                                .filter((dish) => dish.choices.length === 0)
+                                .filter(
+                                  (dish) => dish.choices.length === 0 && dish.options.length === 0,
+                                )
                                 .map((dish) => ({
                                   ...dish,
                                   soldOut: dish.soldOut || leftOf(dish) === 0,
@@ -897,6 +912,13 @@ export function OrderScreen({
           setAdded((current) => [
             ...current,
             { id: crypto.randomUUID(), dish: choosing!, picks, choices: names },
+          ]);
+          setChoosing(null);
+        }}
+        onOptions={(options) => {
+          setAdded((current) => [
+            ...current,
+            { id: crypto.randomUUID(), dish: choosing!, options },
           ]);
           setChoosing(null);
         }}

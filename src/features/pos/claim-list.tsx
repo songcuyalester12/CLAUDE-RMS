@@ -7,7 +7,16 @@ import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
-import { acceptClaim, orderPlace, rejectClaim, type Claim, type OrderType } from "./pos-service";
+import { chosenOptions } from "./dish-options";
+import { OptionButtons } from "./option-buttons";
+import {
+  acceptClaim,
+  orderPlace,
+  rejectClaim,
+  type Claim,
+  type OrderType,
+  type SellableSize,
+} from "./pos-service";
 
 interface OpenOrder {
   id: string;
@@ -21,7 +30,9 @@ export function ClaimList({
   claims,
   orders,
   onAccepted,
+  menu,
 }: {
+  menu: readonly SellableSize[];
   claims: readonly Claim[];
   orders: readonly OpenOrder[];
   onAccepted: (orderId: string) => void;
@@ -29,7 +40,13 @@ export function ClaimList({
   return (
     <ul className="space-y-3">
       {claims.map((claim) => (
-        <ClaimCard key={claim.id} claim={claim} orders={orders} onAccepted={onAccepted} />
+        <ClaimCard
+          key={claim.id}
+          claim={claim}
+          groups={menu.find((dish) => dish.sizeId === claim.sizeId)?.options ?? []}
+          orders={orders}
+          onAccepted={onAccepted}
+        />
       ))}
     </ul>
   );
@@ -39,7 +56,9 @@ function ClaimCard({
   claim,
   orders,
   onAccepted,
+  groups,
 }: {
+  groups: SellableSize["options"];
   claim: Claim;
   orders: readonly OpenOrder[];
   onAccepted: (orderId: string) => void;
@@ -51,6 +70,7 @@ function ClaimCard({
   const [newId] = useState(() => crypto.randomUUID());
   const [target, setTarget] = useState("takeout");
   const [table, setTable] = useState("");
+  const [options, setOptions] = useState<string[]>([]);
   const chosen = orders.find((order) => order.id === target);
   const busy = accept.isPending || reject.isPending;
 
@@ -60,6 +80,7 @@ function ClaimCard({
       .mutateAsync({
         id: claim.id,
         orderId,
+        options,
         orderType: chosen?.orderType ?? (target === "dine_in" ? "dine_in" : "takeout"),
         tableNo: chosen ? chosen.tableNo : target === "dine_in" ? table.trim() : null,
       })
@@ -78,6 +99,7 @@ function ClaimCard({
           Loyalty card of {claim.member}, {formatDateTime(claim.at)}
         </p>
       </div>
+      <OptionButtons groups={groups} chosen={options} onChange={setOptions} />
       <SelectField
         label="Add to"
         value={target}
@@ -98,7 +120,11 @@ function ClaimCard({
       <div className="flex gap-2">
         <Button
           className="h-11 flex-1"
-          disabled={busy || (target === "dine_in" && !table.trim())}
+          disabled={
+            busy ||
+            (target === "dine_in" && !table.trim()) ||
+            !chosenOptions(groups, options).complete
+          }
           onClick={send}
         >
           Accept

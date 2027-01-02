@@ -19,6 +19,7 @@ import { percent, pesoExact } from "@/lib/format";
 import { MenuPhoto } from "./menu-photo";
 import {
   bundleChoicesQuery,
+  dishOptionsQuery,
   itemHistoryQuery,
   menuQuery,
   photosQuery,
@@ -27,6 +28,7 @@ import {
   sizeLabel,
 } from "./menu-service";
 import { PriceForm } from "./price-form";
+import { DishOptionsForm } from "./dish-options-form";
 import { PriceList } from "./price-list";
 import { menuLook } from "./statuses";
 
@@ -49,6 +51,10 @@ export function ItemPage({ id }: { id: string }) {
   const choices = useQuery({
     ...bundleChoicesQuery(id),
     enabled: item?.kind === "combo" && can("menu.manage"),
+  });
+  const dishOptions = useQuery({
+    ...dishOptionsQuery(id),
+    enabled: item !== undefined && item.kind !== "combo" && can("menu.manage"),
   });
   if (!item) return <ItemMissing />;
 
@@ -152,6 +158,55 @@ export function ItemPage({ id }: { id: string }) {
           </div>
         </div>
       </Panel>
+
+      {item.kind !== "combo" && canManage && (
+        <Panel
+          title="Choices"
+          action={
+            dishOptions.data && (
+              <FormDialog
+                title={`Choices for ${item.name}`}
+                description="The cashier picks one answer for each question."
+                trigger={
+                  <Button variant="outline" className="h-11 bg-card">
+                    Edit choices
+                  </Button>
+                }
+              >
+                {(close) => (
+                  <DishOptionsForm
+                    itemId={item.id}
+                    restaurantId={item.restaurantId}
+                    options={dishOptions.data}
+                    close={close}
+                  />
+                )}
+              </FormDialog>
+            )
+          }
+        >
+          {dishOptions.error ? (
+            <p className="text-sm text-muted-foreground">{dishOptions.error.message}</p>
+          ) : !dishOptions.data?.length ? (
+            <p className="text-sm text-muted-foreground">
+              No choices. Add them if the customer picks a meat, flavor or sweetness.
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {dishOptions.data.map((option) => (
+                <li key={option.id} className="flex justify-between gap-4 py-2">
+                  <span>
+                    {option.label}: <strong>{option.name}</strong>
+                  </span>
+                  <span className="tabular-nums">
+                    {option.extra > 0 ? `+${pesoExact(option.extra)}` : "Same price"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       {item.branches.map((place) => (
         <Panel

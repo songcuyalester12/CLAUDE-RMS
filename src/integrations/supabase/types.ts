@@ -2836,7 +2836,13 @@ export type Database = {
       loyalty_claim_cancel: { Args: { _card: string }; Returns: undefined };
       loyalty_claims_list: { Args: { _branch_id: string }; Returns: Json };
       loyalty_claim_accept: {
-        Args: { _id: string; _order_id: string; _order_type: string; _table_no: string };
+        Args: {
+          _id: string;
+          _order_id: string;
+          _order_type: string;
+          _table_no: string;
+          _options?: Json;
+        };
         Returns: undefined;
       };
       loyalty_claim_reject: { Args: { _id: string }; Returns: undefined };
@@ -3042,6 +3048,8 @@ export type Database = {
       loyalty_reissue: { Args: { _branch_id: string; _member_id: string }; Returns: string };
       loyalty_remove: { Args: { _branch_id: string; _member_id: string }; Returns: undefined };
       list_bundle_choices: { Args: { _item_id: string }; Returns: Json };
+      list_menu_options: { Args: { _item_id: string }; Returns: Json };
+      save_menu_options: { Args: { _item_id: string; _options: Json }; Returns: undefined };
       list_employees: { Args: Record<PropertyKey, never>; Returns: Json };
       list_ingredient_costs: { Args: Record<PropertyKey, never>; Returns: Json };
       list_ingredients: { Args: Record<PropertyKey, never>; Returns: Json };

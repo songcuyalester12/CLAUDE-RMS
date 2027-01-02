@@ -32,6 +32,7 @@ import {
   overviewQuery,
   requestsQuery,
   claimsQuery,
+  posMenuQuery,
   setupQuery,
   shiftQuery,
 } from "./pos-service";
@@ -55,6 +56,7 @@ export function PosPage() {
   const shift = useQuery({ ...shiftQuery(branchId), enabled: branchId !== "" && can("pos.pay") });
   const setup = useQuery({ ...setupQuery(branchId), enabled: branchId !== "" });
   const requests = useQuery({ ...requestsQuery(branchId), enabled: branchId !== "" });
+  const menu = useQuery(posMenuQuery(branchId));
   const claims = useQuery({
     ...claimsQuery(branchId),
     enabled: branchId !== "" && can("pos.pay"),
@@ -296,7 +298,12 @@ export function PosPage() {
           )}
           {view === "requests" && (
             <div className="space-y-3">
-              <ClaimList claims={claims.data ?? []} orders={open} onAccepted={show} />
+              <ClaimList
+                claims={claims.data ?? []}
+                orders={open}
+                menu={menu.data ?? []}
+                onAccepted={show}
+              />
               {(requests.data?.length || !claims.data?.length) && (
                 <RequestList requests={requests.data ?? []} onAccepted={show} />
               )}

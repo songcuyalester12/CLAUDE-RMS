@@ -107,6 +107,9 @@ const messages: Record<string, string> = {
   expense_date: "Choose today or an earlier date.",
   receipt_missing: "The receipt photo did not upload. Choose it again.",
   choose_flavor: "Choose the flavor for the bundle first.",
+  choose_option: "Tap the dish's choice first, one for each question.",
+  options_invalid:
+    "Check the choices. Each needs a name, no repeats, and an amount when it uses stock.",
   choice_options: "Each choice needs a name, how many picks, and at least one flavor.",
   size_in_combo: "A bundle still includes a size you removed. Change the bundle first.",
   combo_item: "A bundle can hold dishes and add-ons, but not another bundle.",

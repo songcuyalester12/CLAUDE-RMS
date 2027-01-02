@@ -68,6 +68,7 @@ export function buildSale(input: {
         note: line.note ?? null,
         parent_id: line.parentId ?? null,
         picks: line.picks ?? [],
+        options: line.options ?? [],
         choices: line.choices ?? [],
         parts: input.combos.has(line.sizeId)
           ? [...(input.setup.bundles[line.sizeId] ?? []), ...(line.choices ?? [])]
@@ -122,6 +123,7 @@ export function toOrder(sale: Sale): Order {
       parentId: line.parent_id,
       choices: line.choices,
       picks: line.picks,
+      options: line.options ?? [],
       parts: line.parts,
       amount: line.amount,
       applied: line.applied,
