@@ -160,12 +160,7 @@ export const modules = [
     group: "Kitchen",
     icon: Trash2,
     summary: "Record spoiled, burnt and returned food, with its cost.",
-    planned: [
-      "Record wasted items with quantity and reason",
-      "Attach a photo and the name of the person reporting",
-      "See the cost of wastage per day and branch",
-      "Find the items wasted most often",
-    ],
+    planned: [],
   },
   {
     id: "employee-meals",

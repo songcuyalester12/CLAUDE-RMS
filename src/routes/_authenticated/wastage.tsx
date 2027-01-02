@@ -1,13 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
+import { RouteError } from "@/components/shared/route-error";
+import { WastagePage } from "@/features/wastage/wastage-page";
 import { moduleHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/_authenticated/wastage")({
   head: () => moduleHead("wastage"),
-  component: Page,
+  component: WastagePage,
+  errorComponent: RouteError,
 });
-
-function Page() {
-  return <ModulePlaceholder moduleId="wastage" />;
-}

@@ -81,6 +81,7 @@ export type Action =
   | "pos.manage"
   | "pos.kitchen"
   | "staff_meal.record"
+  | "wastage.record"
   | "attendance.clock"
   | "attendance.manage"
   | "payroll.manage";

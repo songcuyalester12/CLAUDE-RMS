@@ -7,10 +7,10 @@ import { FormDialog } from "@/components/shared/form-dialog";
 import { FormError, FormField } from "@/components/shared/form-field";
 import { SelectField } from "@/components/shared/select-field";
 import { Button } from "@/components/ui/button";
-import { usableUnits } from "@/features/inventory/units";
 import { useRecordAction } from "@/lib/database";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { emptyRow, ItemRows, rowLines, rowsComplete, type Row } from "./item-rows";
 import { optionsQuery, recordMeal, type MealOptions } from "./staff-meal-service";
 
 const kinds = [
@@ -44,15 +44,6 @@ function MealDialog({ branchId, close }: { branchId: string; close: () => void }
   return <MealForm branchId={branchId} options={options.data} close={close} />;
 }
 
-interface Row {
-  key: string;
-  /** The dish or the ingredient. */
-  id: string;
-  quantity: string;
-  unit: string;
-}
-const emptyRow = (): Row => ({ key: crypto.randomUUID(), id: "", quantity: "", unit: "" });
-
 function MealForm({
   branchId,
   options,
@@ -71,11 +62,7 @@ function MealForm({
   const [method, setMethod] = useState<"cash" | "gcash">("cash");
   const [problem, setProblem] = useState<string | null>(null);
 
-  const setRow = (key: string, next: Partial<Row>) =>
-    setRows((all) => all.map((row) => (row.key === key ? { ...row, ...next } : row)));
-  const complete =
-    kind === "money" ||
-    rows.every((row) => row.id && Number(row.quantity) > 0 && (kind === "menu" || row.unit !== ""));
+  const complete = kind === "money" || rowsComplete(kind, rows);
 
   return (
     <>
@@ -89,16 +76,7 @@ function MealForm({
               id,
               branchId,
               kind,
-              lines:
-                kind === "menu"
-                  ? rows.map((row) => ({ size_id: row.id, quantity: Number(row.quantity) }))
-                  : kind === "ingredients"
-                    ? rows.map((row) => ({
-                        ingredient_id: row.id,
-                        quantity: Number(row.quantity),
-                        unit: row.unit,
-                      }))
-                    : [],
+              lines: kind === "money" ? [] : rowLines(kind, rows),
               amount: kind === "money" ? Number(amount) : null,
               method,
             })
@@ -155,71 +133,7 @@ function MealForm({
             </p>
           </>
         ) : (
-          <>
-            {rows.map((row, index) => {
-              const ingredient = options.ingredients.find((item) => item.id === row.id);
-              return (
-                <div key={row.key} className="space-y-2 rounded-lg border p-3">
-                  <SelectField
-                    label={kind === "menu" ? `Dish ${index + 1}` : `Ingredient ${index + 1}`}
-                    value={row.id}
-                    options={
-                      kind === "menu"
-                        ? options.dishes.map((dish) => ({ value: dish.sizeId, label: dish.name }))
-                        : options.ingredients.map((item) => ({ value: item.id, label: item.name }))
-                    }
-                    onChange={(next) =>
-                      setRow(row.key, {
-                        id: next,
-                        unit: options.ingredients.find((item) => item.id === next)?.baseUnit ?? "",
-                      })
-                    }
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <FormField
-                      label={kind === "menu" ? "How many" : "How much"}
-                      type="number"
-                      inputMode="decimal"
-                      step={kind === "menu" ? 1 : 0.001}
-                      min={kind === "menu" ? 1 : 0.001}
-                      required
-                      value={row.quantity}
-                      onChange={(event) => setRow(row.key, { quantity: event.target.value })}
-                    />
-                    {ingredient && (
-                      <SelectField
-                        label="Unit"
-                        value={row.unit}
-                        options={usableUnits(ingredient).map((unit) => ({
-                          value: unit as string,
-                          label: unit,
-                        }))}
-                        onChange={(unit) => setRow(row.key, { unit })}
-                      />
-                    )}
-                  </div>
-                  {rows.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-11"
-                      onClick={() => setRows(rows.filter((other) => other.key !== row.key))}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full bg-card"
-              onClick={() => setRows([...rows, emptyRow()])}
-            >
-              {kind === "menu" ? "Add another dish" : "Add another ingredient"}
-            </Button>
-          </>
+          <ItemRows kind={kind} rows={rows} setRows={setRows} options={options} />
         )}
         <FormError message={problem} />
         <Button type="submit" className="h-11 w-full" disabled={record.isPending || !complete}>

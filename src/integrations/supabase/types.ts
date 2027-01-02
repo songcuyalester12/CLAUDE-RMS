@@ -2859,6 +2859,21 @@ export type Database = {
         Args: { _branch_id: string; _amount: number };
         Returns: undefined;
       };
+      record_wastage: {
+        Args: {
+          _id: string;
+          _branch_id: string;
+          _kind: string;
+          _reason: string;
+          _note: string;
+          _lines: Json;
+          _photo_path: string;
+        };
+        Returns: undefined;
+      };
+      wastage_options: { Args: { _branch_id: string }; Returns: Json };
+      wastage_report: { Args: { _branch_id: string; _date: string }; Returns: Json };
+      cancel_wastage: { Args: { _id: string }; Returns: undefined };
       pos_day_check: { Args: { _branch_id: string; _date: string }; Returns: Json };
       save_pos_day_check: {
         Args: { _branch_id: string; _date: string; _lines: Json };

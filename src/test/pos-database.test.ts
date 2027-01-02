@@ -977,3 +977,81 @@ describe("staff meals", () => {
     expect(await report()).toMatchObject({ limit: 0 });
   });
 });
+
+describe("wastage", () => {
+  interface Report {
+    total: number;
+    day: number;
+    byReason: { reason: string; cost: number }[];
+    top: { name: string; cost: number }[];
+    entries: { id: string; items: string[]; cost: number; cancelled: boolean; reason: string }[];
+  }
+  let today: string;
+  let rice: string;
+  let item: Item;
+  const report = () => call<Report>("manager", "wastage_report", BRUNCH, today);
+  const record = (
+    person: Person,
+    kind: string,
+    lines: unknown[],
+    reason = "spoiled",
+    id: string = randomUUID(),
+  ) => call(person, "record_wastage", id, BRUNCH, kind, reason, null, lines, null);
+
+  beforeEach(async () => {
+    await db.exec("delete from public.wastage_entries");
+    const [row] = await rows<{ d: string }>("select public.manila_today()::text as d");
+    today = row!.d;
+    rice = await ingredient("Rice", 10); // 50 pesos a kilo
+    item = await menuItem("Lugaw", 100);
+    await recipe(item, [{ ingredient_id: rice, quantity: 0.2 }]);
+  });
+
+  it("takes the food out of stock as wastage, once, and prices it", async () => {
+    const id = randomUUID();
+    await record("kitchen", "menu", [{ size_id: item.size, quantity: 2 }], "burnt", id);
+    await record("kitchen", "menu", [{ size_id: item.size, quantity: 2 }], "burnt", id);
+    await record("custodian", "ingredients", [{ ingredient_id: rice, quantity: 600, unit: "g" }]);
+    expect(await onHand(rice)).toBe(9);
+    expect(
+      await rows("select distinct type from public.stock_movements where quantity < 0"),
+    ).toEqual([{ type: "wastage" }]);
+    expect(await report()).toMatchObject({
+      total: 50,
+      day: 50,
+      byReason: [
+        { reason: "spoiled", cost: 30 },
+        { reason: "burnt", cost: 20 },
+      ],
+      top: [{ name: "Rice", cost: 50 }],
+    });
+  });
+
+  it("refuses more than the stock, an unknown reason and other roles", async () => {
+    await expect(
+      record("kitchen", "ingredients", [{ ingredient_id: rice, quantity: 11, unit: "kg" }]),
+    ).rejects.toThrow("not_enough_stock");
+    const lines = [{ size_id: item.size, quantity: 1 }];
+    await expect(record("kitchen", "menu", lines, "eaten")).rejects.toThrow("invalid_input");
+    await expect(record("cashier", "menu", lines)).rejects.toThrow("not_allowed");
+    await expect(call("kitchen", "wastage_report", BRUNCH, today)).rejects.toThrow();
+    expect(await onHand(rice)).toBe(10);
+  });
+
+  it("lists today's entries without costs and lets the manager cancel one", async () => {
+    await record("kitchen", "menu", [{ size_id: item.size, quantity: 5 }]);
+    const options = await call<{ today: Record<string, unknown>[] }>(
+      "kitchen",
+      "wastage_options",
+      BRUNCH,
+    );
+    expect(options.today).toHaveLength(1);
+    expect(options.today[0]).not.toHaveProperty("cost");
+    const [entry] = (await report()).entries;
+    await expect(call("kitchen", "cancel_wastage", entry!.id)).rejects.toThrow();
+    await call("manager", "cancel_wastage", entry!.id);
+    expect(await onHand(rice)).toBe(10);
+    expect(await report()).toMatchObject({ total: 0, byReason: [], top: [] });
+    expect((await report()).entries).toMatchObject([{ cancelled: true }]);
+  });
+});
