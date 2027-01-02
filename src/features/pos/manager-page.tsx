@@ -10,6 +10,7 @@ import { Panel } from "@/components/shared/panel";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-context";
 import { useRecordAction } from "@/lib/database";
+import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/dates";
 import { exactQuantity, pesoExact } from "@/lib/format";
 import { StaffMealPanel } from "@/features/staff-meal/staff-meal-panel";
@@ -67,10 +68,19 @@ function ServiceCharge({ branchId, current }: { branchId: string; current: numbe
   );
 }
 
-/** The day's report, cancellations to decide and stock warnings to check. */
+const sections = [
+  { id: "today", label: "Today", hint: "Approvals, warnings, cash check" },
+  { id: "reports", label: "Reports", hint: "Daily report, download sales" },
+  { id: "meals", label: "Staff meals", hint: "Cost and daily limit" },
+  { id: "settings", label: "Settings", hint: "Tables, service charge, QR order" },
+] as const;
+type Section = (typeof sections)[number]["id"];
+
+/** What needs the manager today, then reports, staff meals and settings, one group at a time. */
 export function ManagerPage({ branchId }: { branchId: string }) {
   const overview = useQuery(overviewQuery(branchId));
   const check = useRecordAction(checkWarning);
+  const [section, setSection] = useState<Section>("today");
 
   if (!overview.data) return <EmptyNote>{overview.error?.message ?? "Loading…"}</EmptyNote>;
   const { waiting, warnings } = overview.data;
@@ -78,50 +88,91 @@ export function ManagerPage({ branchId }: { branchId: string }) {
   return (
     <div className="space-y-4">
       {overview.error && <StaleNote />}
-      <DayCheckPanel branchId={branchId} />
-      <StaffMealPanel branchId={branchId} />
-      <DailyReportPanel branchId={branchId} />
-      <SalesDownload branchId={branchId} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {sections.map(({ id, label, hint }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={section === id}
+            onClick={() => setSection(id)}
+            className={cn(
+              "rounded-xl border bg-card p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+              section === id && "border-pos-action bg-pos-action text-white",
+            )}
+          >
+            <span className="flex flex-wrap items-center justify-between gap-2 text-lg font-bold">
+              {label}
+              {id === "today" && waiting.length > 0 && (
+                <span className="rounded-full border bg-card px-2 text-sm text-foreground">
+                  {waiting.length} waiting
+                </span>
+              )}
+            </span>
+            <span className={cn("block text-sm", section !== id && "text-muted-foreground")}>
+              {hint}
+            </span>
+          </button>
+        ))}
+      </div>
 
-      <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
-      <FloorSettings branchId={branchId} />
+      {/* Hidden, not removed, so a half-typed cash count is still there on coming back. */}
+      <div hidden={section !== "today"}>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <Panel title="Cancellations and refunds waiting">
+              {waiting.length === 0 && <p className="text-muted-foreground">Nothing is waiting.</p>}
+              <ul className="divide-y">
+                {waiting.map((request) => (
+                  <Request key={request.id} request={request} />
+                ))}
+              </ul>
+            </Panel>
 
-      <Panel title="Cancellations and refunds waiting">
-        {waiting.length === 0 && <p className="text-muted-foreground">Nothing is waiting.</p>}
-        <ul className="divide-y">
-          {waiting.map((request) => (
-            <Request key={request.id} request={request} />
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel title="Stock warnings" description="Check these against what is really on the shelf.">
-        {warnings.length === 0 && <p className="text-muted-foreground">No warnings.</p>}
-        <ul className="divide-y">
-          {warnings.map((warning) => (
-            <li key={warning.id} className="flex items-start justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="font-medium">{describe(warning)}</p>
-                <p className="text-sm text-muted-foreground">
-                  {warning.reference}, {warning.item}, {formatDateTime(warning.at)}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                className="h-11 bg-card"
-                disabled={check.isPending}
-                onClick={() =>
-                  void check
-                    .mutateAsync(warning.id)
-                    .catch((error: Error) => toast.error(error.message))
-                }
-              >
-                Checked
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+            <Panel
+              title="Stock warnings"
+              description="Check these against what is really on the shelf."
+            >
+              {warnings.length === 0 && <p className="text-muted-foreground">No warnings.</p>}
+              <ul className="divide-y">
+                {warnings.map((warning) => (
+                  <li key={warning.id} className="flex items-start justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{describe(warning)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {warning.reference}, {warning.item}, {formatDateTime(warning.at)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="h-11 bg-card"
+                      disabled={check.isPending}
+                      onClick={() =>
+                        void check
+                          .mutateAsync(warning.id)
+                          .catch((error: Error) => toast.error(error.message))
+                      }
+                    >
+                      Checked
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </div>
+          <DayCheckPanel branchId={branchId} />
+        </div>
+      </div>
+      <div hidden={section !== "reports"} className="space-y-4">
+        <DailyReportPanel branchId={branchId} />
+        <SalesDownload branchId={branchId} />
+      </div>
+      <div hidden={section !== "meals"}>
+        <StaffMealPanel branchId={branchId} />
+      </div>
+      <div hidden={section !== "settings"} className="space-y-4">
+        <ServiceCharge branchId={branchId} current={overview.data.serviceChargePct} />
+        <FloorSettings branchId={branchId} />
+      </div>
     </div>
   );
 }
