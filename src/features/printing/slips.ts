@@ -109,11 +109,13 @@ function kitchen(
   reference: string,
   lines: readonly KitchenSlipLine[],
   at: Date,
+  note?: string | null,
 ): Row[] {
   return [
     { text: title, center: true, bold: true },
     { text: place, center: true, bold: true, big: true },
     { text: `${reference}, ${formatDateTime(at.toISOString())}` },
+    ...(note ? [{ text: `Note: ${note}`, bold: true }] : []),
     "rule",
     ...dishes(lines),
   ];
@@ -124,7 +126,8 @@ export const kitchenSlip = (
   reference: string,
   lines: readonly KitchenSlipLine[],
   at: Date,
-) => kitchen("KITCHEN", place, reference, lines, at);
+  note?: string | null,
+) => kitchen("KITCHEN", place, reference, lines, at, note);
 
 export const cancelSlip = (
   place: string,

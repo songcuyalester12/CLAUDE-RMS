@@ -55,7 +55,9 @@ export function useKitchenPrinting(input: {
     void (async () => {
       for (const job of jobs) {
         const slip = job.kind === "new" ? kitchenSlip : cancelSlip;
-        await print(slip(place(job.ticket), job.ticket.reference, job.lines, new Date()));
+        await print(
+          slip(place(job.ticket), job.ticket.reference, job.lines, new Date(), job.ticket.note),
+        );
         printed = markPrinted(printed!, job.lines);
         keep(printed);
       }

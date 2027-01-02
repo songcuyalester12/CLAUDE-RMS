@@ -14,6 +14,7 @@ const boardSchema = z.object({
       reference: z.string(),
       orderType: z.enum(["dine_in", "takeout", "delivery"]),
       tableNo: z.string().nullable(),
+      note: z.string().nullable().default(null),
       lines: z.array(
         z.object({
           id: z.string(),

@@ -2909,6 +2909,8 @@ export type Database = {
         Returns: undefined;
       };
       dashboard_today: { Args: Record<string, never>; Returns: Json };
+      set_pos_order_note: { Args: { _id: string; _note: string }; Returns: undefined };
+      pos_order_note: { Args: { _id: string }; Returns: Json };
       items_sold: { Args: { _from: string; _to: string }; Returns: Json };
       dashboard_data: {
         Args: {

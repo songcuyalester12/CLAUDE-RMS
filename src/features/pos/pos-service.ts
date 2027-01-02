@@ -269,6 +269,23 @@ export const saveOrder = (input: {
     _remove: input.remove,
   });
 
+/** The cashier's note on the whole order. */
+export const noteQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["pos", "note", id],
+    queryFn: async () =>
+      z
+        .string()
+        .nullable()
+        .parse(await call("pos_order_note", { _id: id })),
+    refetchInterval: live,
+    // The order screen still works before the database update is run.
+    retry: false,
+  });
+
+export const setOrderNote = (input: { id: string; note: string }) =>
+  call("set_pos_order_note", { _id: input.id, _note: input.note });
+
 export const sendOrder = async (id: string) =>
   z
     .object({ sent: z.number(), warnings: z.number() })

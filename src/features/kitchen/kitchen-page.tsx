@@ -188,6 +188,9 @@ function TicketCard({
           {minutes} min
         </p>
       </div>
+      {ticket.note && (
+        <p className="mb-2 rounded-md bg-accent px-3 py-2 text-lg font-semibold">{ticket.note}</p>
+      )}
       <ul className="divide-y">
         {ticket.lines.map((line) => (
           <li key={line.id} className="flex items-center justify-between gap-3 py-2">

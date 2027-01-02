@@ -1075,3 +1075,27 @@ describe("wastage", () => {
     expect((await report()).entries).toMatchObject([{ cancelled: true }]);
   });
 });
+
+describe("order note", () => {
+  it("keeps the cashier's note and shows it to the kitchen", async () => {
+    const item = await menuItem("Meal", 100);
+    const id = await order([serving(item)]);
+    const read = () => call<string | null>("cashier", "pos_order_note", id);
+    expect(await read()).toBeNull();
+    await call("cashier", "set_pos_order_note", id, "  No onions, birthday table ");
+    expect(await read()).toBe("No onions, birthday table");
+    await send(id);
+    const board = await call<{ tickets: { note: string | null }[] }>(
+      "kitchen",
+      "kitchen_board",
+      BRUNCH,
+    );
+    expect(board.tickets[0]!.note).toBe("No onions, birthday table");
+    await call("cashier", "set_pos_order_note", id, "   ");
+    expect(await read()).toBeNull();
+    await expect(call("cashier", "set_pos_order_note", id, "x".repeat(201))).rejects.toThrow(
+      "note_too_long",
+    );
+    await expect(call("kitchen", "set_pos_order_note", id, "Hi")).rejects.toThrow("not_allowed");
+  });
+});

@@ -16,7 +16,7 @@ const applied = {
 } as const;
 
 /** A paper copy of the order. Only the slip itself is printed (see styles.css). */
-export function OrderSlip({ order }: { order: Order }) {
+export function OrderSlip({ order, note }: { order: Order; note?: string }) {
   const lines = order.lines.filter((line) => !line.cancelled);
   if (lines.length === 0) return null;
   return (
@@ -39,6 +39,7 @@ export function OrderSlip({ order }: { order: Order }) {
             </p>
           )}
           {order.paidAt && <p>{formatDateTime(order.paidAt)}</p>}
+          {note && <p>Note: {note}</p>}
           <hr />
           {lines.map((line) => (
             <Fragment key={line.id}>

@@ -316,6 +316,13 @@
       "when": 1798638176605,
       "tag": "0044_dashboard_methods",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798638176606,
+      "tag": "0045_order_note",
+      "breakpoints": true
     }
   ]
 }

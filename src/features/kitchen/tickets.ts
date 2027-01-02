@@ -19,6 +19,8 @@ export interface Ticket {
   reference: string;
   orderType: "dine_in" | "takeout" | "delivery";
   tableNo: string | null;
+  /** The cashier's note on the whole order. */
+  note?: string | null;
   lines: KitchenLine[];
 }
 

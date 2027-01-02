@@ -16,18 +16,20 @@ export function PrintButtons({
   unsaved,
   save,
   canPrice,
+  note,
 }: {
   order: Order;
   /** Dishes on the screen that the database does not have yet. */
   unsaved: boolean;
   save: () => Promise<void>;
   canPrice: boolean;
+  note?: string;
 }) {
   const { access } = useAccess();
   const { connected, settings } = usePrinter();
   const [busy, setBusy] = useState(false);
   const lines = order.lines.filter((line) => !line.cancelled);
-  if (!connected) return <OrderSlip order={order} />;
+  if (!connected) return <OrderSlip order={order} note={note ?? ""} />;
   if (lines.length === 0) return null;
 
   const header: Header = {
@@ -117,6 +119,7 @@ export function PrintButtons({
                   order.reference,
                   sent.map((line) => kitchenLine(line, lines)),
                   new Date(),
+                  note,
                 ),
               ),
             )

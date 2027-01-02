@@ -20,6 +20,7 @@ import { DeliveryFields, ExtraDialog, MergeDialog, NoteDialog } from "./line-dia
 import { groupLines, type Serving } from "./group-lines";
 import { MenuPicker } from "./menu-picker";
 import { StaleNote } from "./stale-note";
+import { TextAreaField } from "@/components/shared/text-area-field";
 import { PrintButtons } from "./print-buttons";
 import { kitchenLine } from "./slip-lines";
 import { print, usePrinter } from "@/features/printing/printer";
@@ -30,6 +31,8 @@ import { methodName, methods, type Method } from "./payments";
 import { promoSavings } from "./pos-view";
 import {
   dishName,
+  noteQuery,
+  setOrderNote,
   orderQuery,
   ordersQuery,
   floorQuery,
@@ -95,6 +98,11 @@ export function OrderScreen({
   const [delivery, setDeliveryFields] = useState<Delivery | null>(null);
   const [type, setType] = useState<OrderType>("dine_in");
   const [table, setTable] = useState<string | null>(startTable ?? null);
+  // Null until typed, so that the saved note keeps showing.
+  const [note, setNote] = useState<string | null>(null);
+  const savedNote = useQuery({ ...noteQuery(id), enabled: exists });
+  const saveNote = useRecordAction(setOrderNote);
+  const noteText = note ?? savedNote.data ?? "";
   const [paying, setPaying] = useState(false);
   const [method, setMethod] = useState<Method>("cash");
   // The bundle waiting for its flavor, and the dish it is an extra for.
@@ -102,12 +110,12 @@ export function OrderScreen({
   const [problem, setProblem] = useState<string | null>(null);
 
   const data = order.data;
-  const unsaved = added.length > 0;
+  const unsaved = added.length > 0 || note !== null;
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
   const orderType = data?.orderType ?? type;
   const tableNo = table ?? data?.tableNo ?? "";
   const isOpen = !data || data.status === "open";
-  const busy = save.isPending || send.isPending || deliver.isPending;
+  const busy = save.isPending || send.isPending || deliver.isPending || saveNote.isPending;
   const details: Delivery = delivery ?? {
     name: data?.customerName ?? "",
     phone: data?.customerPhone ?? "",
@@ -161,6 +169,10 @@ export function OrderScreen({
     if (orderType === "delivery" && delivery) {
       await deliver.mutateAsync({ id, ...delivery });
       setDeliveryFields(null);
+    }
+    if (note !== null) {
+      await saveNote.mutateAsync({ id, note });
+      setNote(null);
     }
     setAdded((current) =>
       current.filter(
@@ -430,6 +442,15 @@ export function OrderScreen({
             ))}
           </ul>
 
+          <TextAreaField
+            label="Note (optional)"
+            placeholder="Type anything the staff should know"
+            maxLength={200}
+            value={noteText}
+            disabled={!isOpen}
+            onChange={(event) => setNote(event.target.value)}
+          />
+
           {savings > 0 && (
             <p className="flex justify-between border-t pt-3 text-sm font-medium text-brand-text">
               <span>Promo savings</span>
@@ -514,6 +535,7 @@ export function OrderScreen({
                                 .filter((line) => going.has(line.id))
                                 .map((line) => kitchenLine(line, sentOrder.lines)),
                               new Date(),
+                              noteText,
                             ),
                           ),
                         )
@@ -534,7 +556,7 @@ export function OrderScreen({
                 className="h-12 bg-card"
                 disabled={
                   busy ||
-                  (added.length === 0 && table === null && delivery === null) ||
+                  (added.length === 0 && table === null && delivery === null && note === null) ||
                   live.length === 0
                 }
                 onClick={() =>
@@ -601,6 +623,7 @@ export function OrderScreen({
               order={data}
               unsaved={added.length > 0}
               save={() => store()}
+              note={noteText}
               canPrice={can("pos.pay")}
             />
           )}
