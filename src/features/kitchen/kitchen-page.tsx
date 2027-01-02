@@ -201,7 +201,13 @@ function TicketCard({
               )}
               {line.note && <span className="block text-base font-semibold">{line.note}</span>}
               {line.parts.length > 0 && (
-                <span className="block text-sm text-muted-foreground">{line.parts.join(", ")}</span>
+                <span className="mt-1 block space-y-0.5 text-base">
+                  {line.parts.map((part) => (
+                    <span key={part} className="block">
+                      {part}
+                    </span>
+                  ))}
+                </span>
               )}
               {line.cancelled && !line.ready && (
                 <span className="block font-semibold text-destructive">
