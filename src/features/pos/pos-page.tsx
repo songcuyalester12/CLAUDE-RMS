@@ -18,6 +18,7 @@ import { RestockList, RestockSettings } from "@/features/restock/restock";
 import { ConfirmDiscard } from "./confirm-discard";
 import { ManagerPage } from "./manager-page";
 import { OrderScreen } from "./order-screen";
+import { ClaimList } from "./claim-list";
 import { RequestList } from "./floor";
 import { TableMap } from "./table-map";
 import {
@@ -25,6 +26,7 @@ import {
   ordersQuery,
   overviewQuery,
   requestsQuery,
+  claimsQuery,
   setupQuery,
   shiftQuery,
 } from "./pos-service";
@@ -48,6 +50,10 @@ export function PosPage() {
   const shift = useQuery({ ...shiftQuery(branchId), enabled: branchId !== "" && can("pos.pay") });
   const setup = useQuery({ ...setupQuery(branchId), enabled: branchId !== "" });
   const requests = useQuery({ ...requestsQuery(branchId), enabled: branchId !== "" });
+  const claims = useQuery({
+    ...claimsQuery(branchId),
+    enabled: branchId !== "" && can("pos.pay"),
+  });
   const [search, setSearch] = useState("");
   const [now, setNow] = useState(() => new Date().toISOString());
   useEffect(() => {
@@ -74,13 +80,12 @@ export function PosPage() {
 
   const open = orders.data?.filter((order) => order.status === "open") ?? [];
   const ready = open.reduce((sum, order) => sum + order.ready, 0);
+  const waiting = (requests.data?.length ?? 0) + (claims.data?.length ?? 0);
   const tabs: { id: View; label: string }[] = [
     { id: "order", label: "Order" },
     { id: "list", label: `Orders (${open.length}${ready ? `, ${ready} ready` : ""})` },
     ...(setup.data?.tableCount ? [{ id: "tables" as const, label: "Tables" }] : []),
-    ...(requests.data?.length
-      ? [{ id: "requests" as const, label: `Customer orders (${requests.data.length})` }]
-      : []),
+    ...(waiting ? [{ id: "requests" as const, label: `Customer orders (${waiting})` }] : []),
     ...(can("pos.pay")
       ? [{ id: "shift" as const, label: shift.data === null ? "Shift (not open)" : "Shift" }]
       : []),
@@ -187,6 +192,19 @@ export function PosPage() {
           </button>
         ))}
       </div>
+      {view !== "requests" && claims.data?.[0] && (
+        <button
+          type="button"
+          className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border-2 border-success bg-card px-4 py-2 text-left"
+          onClick={() => setView("requests")}
+        >
+          <span className="rounded bg-success px-2 text-sm font-semibold text-white">FREE</span>
+          <span className="font-medium">
+            {claims.data[0].member} chose a free {claims.data[0].item}.
+          </span>
+          <span className="ml-auto font-semibold text-brand">Open</span>
+        </button>
+      )}
 
       <RestockList key={branchId} branchId={branchId} station="counter" />
 
@@ -241,7 +259,14 @@ export function PosPage() {
           onNew={(table) => show(crypto.randomUUID(), table)}
         />
       )}
-      {view === "requests" && <RequestList requests={requests.data ?? []} onAccepted={show} />}
+      {view === "requests" && (
+        <div className="space-y-3">
+          <ClaimList claims={claims.data ?? []} orders={open} onAccepted={show} />
+          {(requests.data?.length || !claims.data?.length) && (
+            <RequestList requests={requests.data ?? []} onAccepted={show} />
+          )}
+        </div>
+      )}
       {view === "shift" && can("pos.pay") && <ShiftPage key={branchId} branchId={branchId} />}
       {view === "manager" && can("pos.manage") && <ManagerPage branchId={branchId} />}
       <ConfirmDiscard

@@ -91,6 +91,7 @@ const messages: Record<string, string> = {
   already_stamped: "This order already has another card.",
   too_late: "A stamp can only be added on the day the order was paid.",
   not_enough_stamps: "This card does not have enough stamps yet.",
+  send_first: "Send that order to the kitchen first, then accept the free item.",
   reward_not_on_order: "That item cannot be made free. Open the loyalty card again.",
   station_invalid: "Choose Kitchen or Cashier.",
   facebook_invalid: "Enter your Facebook page link, like facebook.com/yourstore.",

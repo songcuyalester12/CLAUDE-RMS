@@ -15,6 +15,8 @@ const cardSchema = z.object({
   promoOk: z.boolean(),
   // Defaults keep the card working until the database is updated.
   hasPin: z.boolean().default(true),
+  rewardChoices: z.array(z.object({ sizeId: z.string(), name: z.string() })).default([]),
+  claim: z.string().nullable().default(null),
 });
 export type Card = z.infer<typeof cardSchema>;
 
@@ -94,6 +96,9 @@ export const joinCard = (input: {
     _promo: input.promo,
     _pin: input.pin,
   });
+export const claimReward = (input: { card: string; sizeId: string }) =>
+  call("loyalty_claim", { _card: input.card, _size_id: input.sizeId });
+export const cancelClaim = (card: string) => call("loyalty_claim_cancel", { _card: card });
 export const leaveCard = (card: string) => call("loyalty_leave", { _card: card });
 
 export async function findCard(input: { branchId: string; text: string }) {

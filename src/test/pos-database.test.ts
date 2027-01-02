@@ -677,3 +677,97 @@ describe("how many are left", () => {
     await expect(order([], { id, remove: [lines[0]!.id] })).resolves.toBeDefined();
   });
 });
+
+describe("free item chosen on the loyalty card", () => {
+  interface CardView {
+    id: string;
+    stamps: number;
+    rewardChoices: { sizeId: string; name: string }[];
+    claim: string | null;
+  }
+  interface Claim {
+    id: string;
+    member: string;
+    item: string;
+  }
+  let phone = 9170000000;
+
+  const customer = async <T = null>(sql: string, params: unknown[]) =>
+    (await runAs<{ result: T }>(db, "anonymous", `select ${sql} as result`, params))[0]!.result;
+  const view_card = (card: string) => customer<CardView>("public.loyalty_card($1)", [card]);
+  const claim = (card: string, size: string) =>
+    customer("public.loyalty_claim($1,$2)", [card, size]);
+  const claims = () => call<Claim[]>("cashier", "loyalty_claims_list", BRUNCH);
+  const accept = (id: string, order: string, type = "takeout", table = "") =>
+    call("cashier", "loyalty_claim_accept", id, order, type, table);
+
+  /** A dish that may be free, and a customer whose card needs `needed` stamps and has one. */
+  async function setup(needed = 1) {
+    const rice = await ingredient("Rice", 1);
+    const item = await menuItem("Bangsilog", 100);
+    await recipe(item, [{ ingredient_id: rice, quantity: 0.2 }]);
+    const token = await call<string>("manager", "loyalty_save", BRUNCH, true, 0, needed, [
+      item.size,
+    ]);
+    const card = randomUUID();
+    phone += 1;
+    await customer("public.loyalty_join($1,$2,'Maria',$3,true,false)", [token, card, `0${phone}`]);
+    const first = await order([serving(item)]);
+    await pay(first, 100);
+    await call("cashier", "loyalty_attach", first, (await view_card(card)).id);
+    return { rice, item, card };
+  }
+
+  it("needs a full card and an item from the list", async () => {
+    const { item, card } = await setup(2);
+    await expect(claim(card, item.size)).rejects.toThrow("not_enough_stamps");
+    const other = await menuItem("Adobo", 90);
+    await call("manager", "loyalty_save", BRUNCH, true, 0, 1, [item.size]);
+    await expect(claim(card, other.size)).rejects.toThrow("reward_not_on_order");
+  });
+
+  it("reaches the cashier, costs nothing and takes the stock", async () => {
+    const { rice, item, card } = await setup();
+    expect((await view_card(card)).rewardChoices).toEqual([
+      { sizeId: item.size, name: "Bangsilog" },
+    ]);
+    await claim(card, item.size);
+    await claim(card, item.size);
+    expect((await view_card(card)).claim).toBe("Bangsilog");
+    const waiting = await claims();
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toMatchObject({ member: "Maria", item: "Bangsilog" });
+    expect(await onHand(rice)).toBe(0.8);
+
+    const id = randomUUID();
+    await accept(waiting[0]!.id, id);
+    expect((await view(id)).lines).toMatchObject([{ price: 0, regularPrice: 0 }]);
+    expect(await onHand(rice)).toBe(0.6);
+    expect(await view_card(card)).toMatchObject({ stamps: 0, claim: null });
+    expect(await claims()).toEqual([]);
+    await expect(accept(waiting[0]!.id, randomUUID())).rejects.toThrow("already_reviewed");
+    await pay(id, 0);
+    expect((await view(id)).status).toBe("paid");
+  });
+
+  it("joins an open order only when nothing on it is still unsent", async () => {
+    const { item, card } = await setup();
+    await claim(card, item.size);
+    const [waiting] = await claims();
+    const open = await order([serving(item)]);
+    await expect(accept(waiting!.id, open, "dine_in", "4")).rejects.toThrow("send_first");
+    await send(open);
+    await accept(waiting!.id, open, "dine_in", "4");
+    expect((await view(open)).lines.map((line) => line.price)).toEqual([100, 0]);
+  });
+
+  it("keeps the stamps when the cashier refuses or the customer cancels", async () => {
+    const { item, card } = await setup();
+    await claim(card, item.size);
+    await call("cashier", "loyalty_claim_reject", (await claims())[0]!.id);
+    expect(await view_card(card)).toMatchObject({ stamps: 1, claim: null });
+    await claim(card, item.size);
+    await customer("public.loyalty_claim_cancel($1)", [card]);
+    expect(await claims()).toEqual([]);
+  });
+});

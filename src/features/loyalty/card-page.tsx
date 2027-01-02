@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { pesoExact } from "@/lib/format";
 import { cardQuery, leaveCard } from "./loyalty-service";
 import { CardPin } from "./card-pin";
+import { CardReward } from "./card-reward";
 import { CardAlerts, CardPromos } from "./card-promos";
 import { FollowButton } from "./facebook";
 import { QrCode } from "./qr-code";
@@ -48,18 +49,20 @@ export function CardPage({ card }: { card: string }) {
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <Stamps stamps={data.stamps} needed={data.needed} />
         <p className="text-center font-semibold">
-          {left > 0
-            ? `${left} more to get a free item`
-            : "Your card is full! Tell the cashier which free item you want."}
+          {left > 0 ? `${left} more to get a free item` : "Your card is full!"}
         </p>
-        <div className="text-center">
-          <p className="text-sm font-medium">Choose one:</p>
-          <ul>
-            {data.rewards.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </div>
+        {data.claim || (left <= 0 && data.rewardChoices.length > 0) ? (
+          <CardReward card={card} data={data} onChange={() => query.refetch()} />
+        ) : (
+          <div className="text-center">
+            <p className="text-sm font-medium">Choose one:</p>
+            <ul>
+              {data.rewards.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="text-center text-sm text-muted-foreground">
           1 stamp for each order of {pesoExact(data.minimum)} or more.
         </p>

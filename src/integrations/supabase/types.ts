@@ -2832,6 +2832,14 @@ export type Database = {
         Returns: undefined;
       };
       loyalty_card: { Args: { _card: string }; Returns: Json };
+      loyalty_claim: { Args: { _card: string; _size_id: string }; Returns: undefined };
+      loyalty_claim_cancel: { Args: { _card: string }; Returns: undefined };
+      loyalty_claims_list: { Args: { _branch_id: string }; Returns: Json };
+      loyalty_claim_accept: {
+        Args: { _id: string; _order_id: string; _order_type: string; _table_no: string };
+        Returns: undefined;
+      };
+      loyalty_claim_reject: { Args: { _id: string }; Returns: undefined };
       loyalty_leave: { Args: { _card: string }; Returns: undefined };
       loyalty_find: { Args: { _branch_id: string; _text: string }; Returns: Json };
       loyalty_order: { Args: { _order_id: string }; Returns: Json };

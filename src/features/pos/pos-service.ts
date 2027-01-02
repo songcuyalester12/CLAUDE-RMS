@@ -354,6 +354,33 @@ export const acceptRequest = async (id: string) =>
   z.string().parse(await call("accept_pos_request", { _id: id }));
 export const rejectRequest = (id: string) => call("reject_pos_request", { _id: id });
 
+/** Free items that customers chose on their loyalty card. */
+const claimsSchema = z.array(
+  z.object({ id: z.string(), member: z.string(), item: z.string(), at: z.string() }),
+);
+export type Claim = z.infer<typeof claimsSchema>[number];
+export const claimsQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: [...root, "claims", branchId],
+    queryFn: async () =>
+      claimsSchema.parse(await call("loyalty_claims_list", { _branch_id: branchId })),
+    refetchInterval: live,
+    retry: false,
+  });
+export const acceptClaim = (input: {
+  id: string;
+  orderId: string;
+  orderType: OrderType;
+  tableNo: string | null;
+}) =>
+  call("loyalty_claim_accept", {
+    _id: input.id,
+    _order_id: input.orderId,
+    _order_type: input.orderType,
+    _table_no: input.tableNo ?? "",
+  });
+export const rejectClaim = (id: string) => call("loyalty_claim_reject", { _id: id });
+
 export const mergeOrders = (input: { from: string; into: string }) =>
   call("merge_pos_orders", { _from: input.from, _into: input.into });
 

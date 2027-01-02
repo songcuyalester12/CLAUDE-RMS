@@ -253,6 +253,13 @@
       "when": 1798638176596,
       "tag": "0035_loyalty_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798638176597,
+      "tag": "0036_loyalty_claims",
+      "breakpoints": true
     }
   ]
 }
